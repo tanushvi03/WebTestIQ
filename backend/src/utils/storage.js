@@ -35,25 +35,44 @@ function loadResult(sessionId) {
   }
 }
 
+/**
+ * Summary cache: filename → { mtimeMs, summary }.
+ * Result files embed base64 screenshots and can be 5–20 MB each, so parsing
+ * every file on each /api/reports or /api/history call gets slow as results
+ * accumulate. A file is only re-parsed when its modification time changes.
+ */
+const summaryCache = new Map();
+
+function summarise(data) {
+  return {
+    sessionId:      data.sessionId,
+    url:            data.url,
+    status:         data.status,
+    createdAt:      data.createdAt,
+    summary:        data.summary,
+    accessibility:  data.accessibility
+      ? { violations: (data.accessibility.violations || []).map(({ id, impact, description }) => ({ id, impact, description })) }
+      : null,
+  };
+}
+
 /** List all saved session results (summary only) */
 function listResults() {
   if (!fs.existsSync(RESULTS_DIR)) return [];
-  return fs
-    .readdirSync(RESULTS_DIR)
-    .filter((f) => f.endsWith('.json'))
+  const files = fs.readdirSync(RESULTS_DIR).filter((f) => f.endsWith('.json'));
+  const present = new Set(files);
+  for (const key of summaryCache.keys()) if (!present.has(key)) summaryCache.delete(key);
+
+  return files
     .map((f) => {
       try {
-        const data = JSON.parse(fs.readFileSync(path.join(RESULTS_DIR, f), 'utf8'));
-        return {
-          sessionId:      data.sessionId,
-          url:            data.url,
-          status:         data.status,
-          createdAt:      data.createdAt,
-          summary:        data.summary,
-          accessibility:  data.accessibility
-            ? { violations: data.accessibility.violations }
-            : null,
-        };
+        const full = path.join(RESULTS_DIR, f);
+        const { mtimeMs } = fs.statSync(full);
+        const hit = summaryCache.get(f);
+        if (hit && hit.mtimeMs === mtimeMs) return hit.summary;
+        const summary = summarise(JSON.parse(fs.readFileSync(full, 'utf8')));
+        summaryCache.set(f, { mtimeMs, summary });
+        return summary;
       } catch {
         return null;
       }

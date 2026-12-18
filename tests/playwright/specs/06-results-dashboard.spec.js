@@ -61,10 +61,10 @@ test.describe('Results Dashboard', () => {
     }
   });
 
-  test('should render 7 tab buttons', async ({ page }) => {
+  test('should render 9 tab buttons', async ({ page }) => {
     const tabs = page.locator('.tab-btn');
-    // Overview · Crawl · UI Tests · Accessibility · API Tests · Screenshots · AI Analysis
-    await expect(tabs).toHaveCount(7);
+    // Overview · Crawl · UI Tests · Accessibility · Links · Performance & SEO · API Tests · Screenshots · AI Analysis
+    await expect(tabs).toHaveCount(9);
   });
 
   test('Overview tab is active by default', async ({ page }) => {
@@ -108,7 +108,7 @@ test.describe('Results Dashboard', () => {
 
   test('"Reports" button navigates to /reports', async ({ page }) => {
     await page.goto(`/results/${seededSessionId}`);
-    await page.locator('text=Reports').click();
+    await page.getByRole('button', { name: 'Reports →' }).click();
     await expect(page).toHaveURL(/\/reports/);
   });
 

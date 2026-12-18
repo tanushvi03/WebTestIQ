@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { Search, FileText, Download, ArrowRight, Eye, EyeOff, X, Sparkles } from 'lucide-react';
+import { gradeFor, hostOf, pathOf, formatDateTime } from '../utils/format';
 import { useNavigate } from 'react-router-dom';
-import { listReports, getReport } from '../services/api';
+import { listReports, getReport, getExportUrl } from '../services/api';
 import './ReportsPage.css';
 
 export default function ReportsPage() {
@@ -9,6 +11,8 @@ export default function ReportsPage() {
   const [loading, setLoading]         = useState(true);
   const [preview, setPreview]         = useState(null);   // expanded report
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [query, setQuery]             = useState('');
+  const [shown, setShown]             = useState(24);
 
   useEffect(() => {
     listReports()
@@ -31,12 +35,15 @@ export default function ReportsPage() {
     }
   };
 
+  const visible = reports.filter((r) => !query || (r.url || '').toLowerCase().includes(query.trim().toLowerCase()));
+
   return (
     <div className="reports-page fade-in">
       <div className="page-header">
         <div>
+          <p className="page-eyebrow">Library</p>
           <h1 className="page-title">Reports</h1>
-          <p className="text-secondary page-sub">All generated test reports</p>
+          <p className="page-sub">All generated test reports · preview, open or download as HTML / PDF</p>
         </div>
         <button className="btn-primary-sm" onClick={() => navigate('/test')}>
           + New Test
@@ -56,30 +63,40 @@ export default function ReportsPage() {
               </button>
             </div>
           ) : (
+            <>
+            <div className="toolbar">
+              <label className="search-input">
+                <Search size={15} aria-hidden="true" />
+                <span className="sr-only">Search reports by URL</span>
+                <input type="search" placeholder="Search by URL…" value={query}
+                  onChange={(e) => { setQuery(e.target.value); setShown(24); }} />
+              </label>
+              <span className="toolbar-count">{visible.length} report{visible.length !== 1 ? 's' : ''}</span>
+            </div>
             <div className="reports-grid">
-              {reports.map((r) => {
+              {visible.slice(0, shown).map((r) => {
                 // Use pre-computed score from API
                 const score = r.summary?.score
                   ?? (r.summary?.total
                     ? Math.round(((r.summary.passed || 0) / r.summary.total) * 100)
                     : null);
                 const isActive = preview?.sessionId === r.sessionId;
+                const grade = r.summary?.grade || gradeFor(score);
                 return (
                   <div
                     className={`report-card card ${isActive ? 'report-card-active' : ''}`}
                     key={r.sessionId}
                   >
                     <div className="report-top">
-                      <span
-                        className={`score-dot ${score == null ? 'grey' : score >= 80 ? 'green' : score >= 50 ? 'yellow' : 'red'}`}
-                        aria-hidden="true"
-                      />
-                      <span className="report-url" title={r.url}>{r.url}</span>
+                      <span className="report-favicon" aria-hidden="true"><FileText size={15} /></span>
+                      <span className="report-url-block">
+                        <span className="report-url" title={r.url}>{hostOf(r.url)}</span>
+                        <span className="report-path">{pathOf(r.url) || 'Home page'}</span>
+                      </span>
+                      {grade && <span className={`grade-pill grade-${grade}`} title={`Grade ${grade}`}>{grade}</span>}
                     </div>
                     <div className="report-meta">
-                      <span className="text-muted">
-                        {r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}
-                      </span>
+                      <span className="text-muted">{formatDateTime(r.createdAt)}</span>
                       {score != null && (
                         <span className={`badge ${score >= 80 ? 'badge-success' : score >= 50 ? 'badge-warning' : 'badge-danger'}`}>
                           {score}%
@@ -87,10 +104,10 @@ export default function ReportsPage() {
                       )}
                     </div>
                     <div className="report-stats">
-                      <span className="text-success">✓ {r.summary?.passed ?? 0} passed</span>
-                      <span className="text-danger">✗ {r.summary?.failed ?? 0} failed</span>
+                      <span className="stat-chip ok">{r.summary?.passed ?? 0} passed</span>
+                      <span className="stat-chip bad">{r.summary?.failed ?? 0} failed</span>
                       {r.accessibility?.violations?.length != null && (
-                        <span className="text-warning">⚠ {r.accessibility.violations.length} a11y</span>
+                        <span className="stat-chip warn">{r.accessibility.violations.length} a11y</span>
                       )}
                     </div>
                     <div className="report-actions">
@@ -99,7 +116,7 @@ export default function ReportsPage() {
                         onClick={() => openPreview(r.sessionId)}
                         aria-expanded={isActive}
                       >
-                        {isActive ? 'Hide preview' : 'Quick preview'}
+                        {isActive ? <><EyeOff size={14} aria-hidden="true" /> Hide preview</> : <><Eye size={14} aria-hidden="true" /> Quick preview</>}
                       </button>
                       <button
                         className="btn-link"
@@ -112,6 +129,14 @@ export default function ReportsPage() {
                 );
               })}
             </div>
+            {shown < visible.length && (
+              <div className="load-more">
+                <button className="btn-ghost-sm" onClick={() => setShown((n) => n + 24)}>
+                  Show more ({visible.length - shown} left)
+                </button>
+              </div>
+            )}
+            </>
           )}
         </div>
 
@@ -129,13 +154,19 @@ export default function ReportsPage() {
                     <h2 className="preview-title">Quick Preview</h2>
                     <p className="text-muted preview-url">{preview.url}</p>
                   </div>
-                  <button className="btn-ghost-sm" onClick={() => setPreview(null)} aria-label="Close preview">✕</button>
+                  <button className="btn-ghost-sm icon-btn" onClick={() => setPreview(null)} aria-label="Close preview"><X size={14} aria-hidden="true" /></button>
                 </div>
 
                 {/* Score */}
                 <div className={`preview-score score-chip-${(preview.summary?.score ?? 0) >= 80 ? 'good' : (preview.summary?.score ?? 0) >= 50 ? 'ok' : 'bad'}`}>
                   <span className="preview-score-val">{preview.summary?.score ?? 0}%</span>
-                  <span className="preview-score-lbl">Quality Score</span>
+                  <span className="preview-score-lbl">Quality Score{preview.summary?.grade ? ` · Grade ${preview.summary.grade}` : ''}</span>
+                </div>
+
+                {/* Export */}
+                <div className="preview-export">
+                  <a className="btn-ghost-sm" href={getExportUrl(preview.sessionId, 'html')} download><Download size={14} aria-hidden="true" /> HTML</a>
+                  <a className="btn-ghost-sm" href={getExportUrl(preview.sessionId, 'pdf')} download><Download size={14} aria-hidden="true" /> PDF</a>
                 </div>
 
                 {/* Stats row */}
@@ -148,7 +179,7 @@ export default function ReportsPage() {
                 {/* AI summary */}
                 {preview.aiAnalysis?.summary && (
                   <div className="preview-ai">
-                    <p className="preview-ai-label">🤖 AI Summary</p>
+                    <p className="preview-ai-label"><Sparkles size={13} aria-hidden="true" /> AI Summary</p>
                     <p className="preview-ai-text">{preview.aiAnalysis.summary}</p>
                   </div>
                 )}
@@ -178,7 +209,7 @@ export default function ReportsPage() {
                   style={{ marginTop: '1rem', width: '100%', justifyContent: 'center' }}
                   onClick={() => navigate(`/results/${preview.sessionId}`)}
                 >
-                  Open Full Report →
+                  Open Full Report <ArrowRight size={15} aria-hidden="true" />
                 </button>
               </>
             )}

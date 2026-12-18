@@ -5,6 +5,7 @@ import {
   Play,
   Clock,
   FileText,
+  FlaskConical,
   Zap,
   ChevronLeft,
   ChevronRight,
@@ -18,7 +19,7 @@ const NAV_ITEMS = [
   { to: '/test',      Icon: Play,            label: 'New Test'  },
   { to: '/history',   Icon: Clock,           label: 'History'   },
   { to: '/reports',   Icon: FileText,        label: 'Reports'   },
-  { to: '/cucumber', Icon: FileText,         label: 'Cucumber'  },
+  { to: '/cucumber',  Icon: FlaskConical,    label: 'Cucumber'  },
 ];
 
 export default function Layout({ children }) {
@@ -33,15 +34,20 @@ export default function Layout({ children }) {
 
   return (
     <div className={`layout ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+
       {/* ── Sidebar ── */}
       <aside className="sidebar">
         <div className="sidebar-header">
-          <Zap size={22} className="logo-icon-svg" aria-hidden="true" />
+          <span className="logo-mark" aria-hidden="true">
+            <Zap size={16} className="logo-icon-svg" strokeWidth={2.5} />
+          </span>
           {sidebarOpen && <span className="logo-text">WebTestIQ</span>}
           <button
             className="sidebar-toggle"
             onClick={() => setSidebarOpen((v) => !v)}
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={sidebarOpen}
           >
             {sidebarOpen
               ? <ChevronLeft size={14} aria-hidden="true" />
@@ -50,12 +56,14 @@ export default function Layout({ children }) {
         </div>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
+          {sidebarOpen && <span className="nav-section">Workspace</span>}
           {NAV_ITEMS.map(({ to, Icon, label }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
               title={label}
+              aria-label={sidebarOpen ? undefined : label}
             >
               <Icon size={18} className="nav-icon-svg" aria-hidden="true" />
               {sidebarOpen && <span className="nav-label">{label}</span>}
@@ -69,7 +77,10 @@ export default function Layout({ children }) {
               <span className="user-avatar" aria-hidden="true">
                 {user?.username?.[0]?.toUpperCase()}
               </span>
-              <span className="user-name">{user?.username}</span>
+              <span className="user-meta">
+                <span className="user-name">{user?.username}</span>
+                <span className="user-role">{user?.role || 'tester'}</span>
+              </span>
             </div>
           )}
           <button
@@ -84,7 +95,7 @@ export default function Layout({ children }) {
       </aside>
 
       {/* ── Main Content ── */}
-      <main className="main-content" id="main-content">
+      <main className="main-content" id="main-content" tabIndex={-1}>
         {children}
       </main>
     </div>

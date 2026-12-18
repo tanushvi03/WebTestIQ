@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { FlaskConical, FileText, ClipboardList } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   listCucumberRuns,
@@ -137,7 +138,8 @@ export default function CucumberPage() {
       {/* ── Header ── */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">🥒 Cucumber BDD Reports</h1>
+          <p className="page-eyebrow">Self-tests</p>
+          <h1 className="page-title">Cucumber BDD Reports</h1>
           <p className="text-secondary page-sub">
             Behaviour-Driven Development test execution results
           </p>
@@ -187,7 +189,7 @@ export default function CucumberPage() {
         <div className="empty-state card"><span className="spinner" /> Loading Cucumber runs…</div>
       ) : runs.length === 0 ? (
         <div className="empty-state card">
-          <span style={{ fontSize: '2rem' }}>🥒</span>
+          <span className="empty-state-icon"><FlaskConical size={20} aria-hidden="true" /></span>
           <p style={{ marginTop: '0.75rem', fontWeight: 600 }}>No Cucumber BDD runs found.</p>
           <p className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.3rem' }}>
             Click <strong>▶ Run BDD Tests</strong> above to execute the BDD test suite.
@@ -295,7 +297,7 @@ export default function CucumberPage() {
                   onClick={() => handleOpenHtml(selectedRun)}
                   disabled={htmlOpening}
                 >
-                  {htmlOpening ? '…Opening' : '📄 Open HTML Report'}
+                  {htmlOpening ? 'Opening…' : <><FileText size={14} aria-hidden="true" /> Open HTML Report</>}
                 </button>
                 <button
                   className="btn-ghost-sm"
@@ -314,7 +316,7 @@ export default function CucumberPage() {
                 {(runDetail.features || []).map((feature, fi) => (
                   <div className="cq-feature card" key={fi}>
                     <div className="cq-feature-header">
-                      <span className="cq-feature-icon">📋</span>
+                      <span className="cq-feature-icon"><ClipboardList size={16} aria-hidden="true" /></span>
                       <span className="cq-feature-name">{feature.name}</span>
                       <span className="cq-feature-stats">
                         <span className="text-success">{feature.passed} passed</span>

@@ -3,21 +3,10 @@
    ═══════════════════════════════════════════════════════ */
 
 .cq-page {
-  padding: 2rem;
-  max-width: 1100px;
+  padding: 2.25rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
+  max-width: 1120px;
   margin: 0 auto;
 }
-
-.page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  flex-wrap: wrap;
-}
-.page-title { font-size: 1.6rem; font-weight: 800; }
-.page-sub   { font-size: 0.9rem; margin-top: 0.25rem; }
 
 .cq-header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 
@@ -141,7 +130,7 @@
   flex-wrap: wrap;
 }
 
-.cq-feature-icon { font-size: 1rem; }
+.cq-feature-icon { display: inline-flex; color: var(--brand-strong); }
 .cq-feature-name { font-size: 0.9rem; font-weight: 700; flex: 1; }
 .cq-feature-stats { display: flex; gap: 0.85rem; font-size: 0.78rem; }
 
@@ -254,36 +243,8 @@
 }
 
 /* ── Buttons ────────────────────────────────────────────── */
-.btn-primary-sm {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  background: var(--accent); color: #0a0a0a; border: none;
-  border-radius: 0.5rem; padding: 0.5rem 1rem;
-  font-size: 0.85rem; font-weight: 600; font-family: inherit;
-  transition: background 0.2s; cursor: pointer;
-}
-.btn-primary-sm:hover { background: var(--accent-hover); }
-
-.btn-ghost-sm {
-  background: transparent; border: 1px solid var(--border);
-  color: var(--text-secondary); border-radius: 0.5rem;
-  padding: 0.45rem 0.85rem; font-size: 0.82rem; font-weight: 600;
-  font-family: inherit; transition: all 0.2s; cursor: pointer;
-  text-decoration: none;
-}
-.btn-ghost-sm:hover { border-color: var(--accent); color: var(--accent-hover); }
-
-.btn-link {
-  background: transparent; border: none; color: var(--accent-hover);
-  font-size: 0.82rem; font-weight: 600; padding: 0;
-  font-family: inherit; cursor: pointer;
-}
-.btn-link:hover { text-decoration: underline; }
 
 /* ── Empty state ─────────────────────────────────────────── */
-.empty-state {
-  padding: 2.5rem; text-align: center; color: var(--text-muted);
-  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-}
 
 .empty-state code {
   background: var(--bg-primary);

@@ -35,15 +35,17 @@ test.describe('Testing Workflow', () => {
     ).toHaveText(/completed/i, { timeout: 25_000 });
   });
 
-  test('all seven stages appear in the progress list', async ({ page }) => {
+  test('all nine stages appear in the progress list', async ({ page }) => {
     await page.locator('#target-url').fill('https://example.com');
     await page.locator('#start-testing-btn').click();
 
     const stageLabels = [
       'URL Validation',
       'Crawling',
+      'Broken-Link Check',
       'UI Testing',
       'Accessibility Scan',
+      'Performance & SEO',
       'API Testing',
       'AI Analysis',
       'Report Generation',

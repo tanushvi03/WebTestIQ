@@ -37,6 +37,14 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// ── Serve React build in production ──────────────────────────────────────────
+// Must come BEFORE the 404 fallback below, otherwise every page request 404s.
+if (process.env.NODE_ENV === 'production') {
+  const buildPath = path.join(__dirname, '../../frontend/build');
+  app.use(express.static(buildPath));
+  app.get(/^(?!\/api(\/|$)).*/, (_req, res) => res.sendFile(path.join(buildPath, 'index.html')));
+}
+
 // ── JSON 404 for all unmatched /api/* routes ──────────────────────────────────
 // Express 4 sends its own HTML 404 before middleware if no route matched.
 // Override the default handler by attaching an error-first fallback:
@@ -49,18 +57,17 @@ app.use((req, res, _next) => {
   res.status(404).send('Not found');
 });
 
-// ── Serve React build in production ──────────────────────────────────────────
-if (process.env.NODE_ENV === 'production') {
-  const buildPath = path.join(__dirname, '../../frontend/build');
-  app.use(express.static(buildPath));
-  app.get('*', (_req, res) => res.sendFile(path.join(buildPath, 'index.html')));
-}
-
 // ── Error Handler ─────────────────────────────────────────────────────────────
 app.use(errorHandler);
 
 app.listen(PORT, () => {
   logger.info(`WebTestIQ backend running on http://localhost:${PORT}`);
+  // Warm the report-summary cache so the first Reports/History load is fast
+  setImmediate(() => {
+    const t = Date.now();
+    const n = require('./utils/storage').listResults().length;
+    logger.info(`Indexed ${n} saved result(s) in ${Date.now() - t} ms`);
+  });
   logger.info(`AI provider: ${process.env.AI_PROVIDER || 'none'}`);
 });
 

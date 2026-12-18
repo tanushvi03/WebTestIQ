@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getResults } from '../services/api';
+import { getResults, getExportUrl } from '../services/api';
+import {
+  Search, MousePointerClick, Accessibility as AccessibilityIcon, Plug, Lock, PartyPopper, Camera, Globe,
+  ExternalLink, Sparkles, Lightbulb, ZoomIn, Keyboard, LayoutGrid, Link2, Gauge, Download,
+} from 'lucide-react';
+import { gradeFor } from '../utils/format';
 import './ResultsPage.css';
 
 const SEV_ORDER = { critical: 0, serious: 1, moderate: 2, minor: 3, info: 4 };
@@ -106,14 +111,14 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
     const total = pub + auth + err;
     cats.push({
       label:   'Crawl',
-      icon:    '🔍',
+      icon:    <Search size={18} />,
       crawl:   true,
       pub, auth, err, total,
       limited: crawl.limited,
       color:   auth > 0 ? 'warn' : 'good',
     });
   } else {
-    cats.push({ label: 'Crawl', notRun: true, icon: '🔍' });
+    cats.push({ label: 'Crawl', notRun: true, icon: <Search size={18} /> });
   }
 
   if (ui) {
@@ -123,10 +128,10 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
       passed: ui.passed ?? 0,
       total:  (ui.passed ?? 0) + (ui.failed ?? 0),
       color:  (ui.failed ?? 0) > 0 ? 'warn' : 'good',
-      icon:   '🖥️',
+      icon:   <MousePointerClick size={18} />,
     });
   } else {
-    cats.push({ label: 'UI Tests', notRun: true, icon: '🖥️' });
+    cats.push({ label: 'UI Tests', notRun: true, icon: <MousePointerClick size={18} /> });
   }
 
   if (accessibility) {
@@ -137,8 +142,9 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
       passed: pCount,
       total:  pCount + vCount,
       color:  vCount > 0 ? 'warn' : 'good',
-      icon:   '♿',
-      note:   vCount > 0 ? `${vCount} violation${vCount > 1 ? 's' : ''}` : 'No violations',
+      icon:   <AccessibilityIcon size={18} />,
+      unit:   ' axe rules passed',
+      note:   vCount > 0 ? `${vCount} rule${vCount > 1 ? 's' : ''} violated` : 'No violations',
     });
   } else if (ui?.issues?.some(i => i.source === 'accessibility')) {
     // Axe wasn't run but Playwright found a11y issues
@@ -148,11 +154,11 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
       passed: 0,
       total:  vCount,
       color:  'warn',
-      icon:   '♿',
+      icon:   <AccessibilityIcon size={18} />,
       note:   `${vCount} issue${vCount > 1 ? 's' : ''} found`,
     });
   } else {
-    cats.push({ label: 'Accessibility', notRun: true, icon: '♿' });
+    cats.push({ label: 'Accessibility', notRun: true, icon: <AccessibilityIcon size={18} /> });
   }
 
   if (apiResults) {
@@ -161,10 +167,10 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
       passed: apiResults.passed ?? 0,
       total:  (apiResults.passed ?? 0) + (apiResults.failed ?? 0),
       color:  (apiResults.failed ?? 0) > 0 ? 'warn' : 'good',
-      icon:   '🔌',
+      icon:   <Plug size={18} />,
     });
   } else {
-    cats.push({ label: 'API Tests', notRun: true, icon: '🔌' });
+    cats.push({ label: 'API Tests', notRun: true, icon: <Plug size={18} /> });
   }
 
   return (
@@ -183,7 +189,7 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
                   <span className="cat-unit"> public</span>
                 </span>
                 {c.auth > 0 && (
-                  <span className="cat-note">🔐 {c.auth} auth-required</span>
+                  <span className="cat-note"><Lock size={12} aria-hidden="true" /> {c.auth} auth-required</span>
                 )}
                 {c.err > 0 && (
                   <span className="cat-note" style={{ color: 'var(--danger)' }}>
@@ -201,7 +207,7 @@ function CategoryCards({ ui, accessibility, apiResults, totalA11yIssues, crawl }
                 <span className="cat-pass">{c.passed}</span>
                 <span className="cat-sep">/</span>
                 <span className="cat-total">{c.total}</span>
-                <span className="cat-unit"> passed</span>
+                <span className="cat-unit">{c.unit || ' passed'}</span>
               </span>
             )}
             {!c.crawl && c.note && !c.notRun && (
@@ -397,7 +403,7 @@ function A11yTab({ accessibility, extraIssues = [], onViewScreenshot }) {
   if (!accessibility && extraIssues.length === 0) {
     return (
       <div className="not-run-msg">
-        <span className="not-run-icon">♿</span>
+        <span className="not-run-icon"><AccessibilityIcon size={22} /></span>
         <p>Accessibility testing was not run for this session.</p>
       </div>
     );
@@ -445,7 +451,7 @@ function A11yTab({ accessibility, extraIssues = [], onViewScreenshot }) {
       </div>
 
       {allViolations.length === 0 ? (
-        <div className="success-msg">🎉 No accessibility violations found!</div>
+        <div className="success-msg"><PartyPopper size={18} aria-hidden="true" /> No accessibility violations found!</div>
       ) : (
         <div className="issues-compact-list">
           {/* Axe violations */}
@@ -486,6 +492,225 @@ function A11yTab({ accessibility, extraIssues = [], onViewScreenshot }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
+
+// ─── Circular score gauge ───────────────────────────────────────────────────
+function ScoreRing({ score, tone }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, score ?? 0));
+  return (
+    <svg className={`score-ring ring-${tone}`} width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+      <circle cx="42" cy="42" r={r} className="ring-track" />
+      <circle cx="42" cy="42" r={r} className="ring-value"
+        strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform="rotate(-90 42 42)" />
+      <text x="42" y="47" textAnchor="middle" className="ring-text">{pct}</text>
+    </svg>
+  );
+}
+
+// ─── Category score breakdown ───────────────────────────────────────────────
+const scoreTone = (v) => (v == null ? 'muted' : v >= 80 ? 'good' : v >= 50 ? 'ok' : 'bad');
+
+function ScoreBreakdown({ summary }) {
+  const cats = summary?.categories;
+  if (!cats?.length) return null;
+  return (
+    <div className="score-breakdown" aria-label="Scores by category">
+      {cats.map((c) => (
+        <div key={c.key} className={`sb-card sb-${scoreTone(c.score)}`}>
+          <div className="sb-top">
+            <span className="sb-label">{c.label}</span>
+            <span className="sb-grade">{c.grade}</span>
+          </div>
+          <div className="sb-score">{c.score}<span className="sb-max">/100</span></div>
+          <div className="sb-bar" aria-hidden="true"><span style={{ width: `${c.score}%` }} /></div>
+          <div className="sb-detail">{c.detail}</div>
+          <div className="sb-weight">Weight {c.weight}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Links tab ──────────────────────────────────────────────────────────────
+function LinksTab({ links }) {
+  const [filter, setFilter] = useState('problems');
+  if (!links) {
+    return <div className="empty-state card">Broken-link check was not run for this session.</div>;
+  }
+  const rows = (links.results || []).filter((l) =>
+    filter === 'all' ? true : filter === 'problems' ? (l.status !== 'ok' || l.slow) : l.status === filter);
+  return (
+    <div className="fade-in">
+      <div className="mini-stats">
+        <div className="mini-stat"><span>{links.checked}</span>Checked</div>
+        <div className="mini-stat good"><span>{links.ok}</span>OK</div>
+        <div className="mini-stat bad"><span>{links.broken}</span>Broken</div>
+        <div className="mini-stat warn"><span>{links.blocked}</span>Blocked</div>
+        <div className="mini-stat warn"><span>{links.slow}</span>Slow (&gt;3s)</div>
+        <div className="mini-stat"><span>{links.internal} / {links.external}</span>Internal / External</div>
+      </div>
+      {links.limited && (
+        <p className="text-muted small-note">
+          Checked the first {links.checked} of {links.totalFound} links found while crawling.
+        </p>
+      )}
+      <p className="text-muted small-note">
+        "Blocked" means the server refused an automated request (HTTP 401/403/429/999). These links may
+        work in a normal browser, so they don't count as broken.
+      </p>
+      <div className="filter-row" role="group" aria-label="Filter links">
+        {[['problems', 'Problems'], ['broken', 'Broken'], ['blocked', 'Blocked'], ['all', 'All']].map(([k, l]) => (
+          <button key={k} className={`chip ${filter === k ? 'active' : ''}`} aria-pressed={filter === k}
+            onClick={() => setFilter(k)}>{l}</button>
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <div className="success-msg"><PartyPopper size={18} aria-hidden="true" /> No {filter === 'all' ? '' : 'problem '}links to show.</div>
+      ) : (
+        <div className="data-table-wrap">
+          <table className="data-table">
+            <thead><tr><th>Status</th><th>Link</th><th>Result</th><th>Time</th><th>Found on</th></tr></thead>
+            <tbody>
+              {rows.map((l, i) => (
+                <tr key={i}>
+                  <td>
+                    <span className={`badge ${l.status === 'broken' ? 'badge-danger' : l.status === 'blocked' || l.slow ? 'badge-warning' : 'badge-success'}`}>
+                      {l.status === 'ok' && l.slow ? 'slow' : l.status}
+                    </span>
+                  </td>
+                  <td className="cell-url">
+                    <a href={l.url} target="_blank" rel="noreferrer noopener">{l.url}</a>
+                    {l.text && <div className="text-muted cell-sub">"{l.text}"{l.internal ? '' : ' · external'}</div>}
+                  </td>
+                  <td>{l.code ? `HTTP ${l.code}` : l.error}</td>
+                  <td>{l.ms != null ? `${l.ms} ms` : '—'}</td>
+                  <td className="cell-url text-muted">{l.foundOn}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Performance & SEO tab ──────────────────────────────────────────────────
+const METRIC_INFO = {
+  lcp:  { label: 'Largest Contentful Paint', fmt: (v) => `${(v / 1000).toFixed(2)} s`, hint: 'Good ≤ 2.5 s' },
+  fcp:  { label: 'First Contentful Paint',   fmt: (v) => `${(v / 1000).toFixed(2)} s`, hint: 'Good ≤ 1.8 s' },
+  cls:  { label: 'Cumulative Layout Shift',  fmt: (v) => String(v),                    hint: 'Good ≤ 0.1' },
+  ttfb: { label: 'Time to First Byte',       fmt: (v) => `${v} ms`,                    hint: 'Good ≤ 800 ms' },
+  load: { label: 'Full Page Load',           fmt: (v) => `${(v / 1000).toFixed(2)} s`, hint: 'Good ≤ 3 s' },
+  requests: { label: 'Requests',             fmt: (v) => String(v),                    hint: 'Good ≤ 50' },
+  bytes:    { label: 'Page Weight',          fmt: (v) => `${(v / 1024 / 1024).toFixed(2)} MB`, hint: 'Good ≤ 1.6 MB' },
+  domContentLoaded: { label: 'DOM Content Loaded', fmt: (v) => `${(v / 1000).toFixed(2)} s`, hint: 'For reference' },
+};
+
+function PerformanceTab({ performance, seo }) {
+  if (!performance && !seo) {
+    return <div className="empty-state card">Performance & SEO checks were not run for this session.</div>;
+  }
+  return (
+    <div className="fade-in">
+      {performance && (
+        <>
+          <div className="section-label">
+            Performance <span className="section-label-count">score {performance.score ?? '—'}/100</span>
+          </div>
+          <div className="metric-grid">
+            {performance.metrics.map((m) => {
+              const info = METRIC_INFO[m.key] || { label: m.key, fmt: String, hint: '' };
+              return (
+                <div key={m.key} className={`metric-card metric-${m.rating}`}>
+                  <span className="metric-label">{info.label}</span>
+                  <span className="metric-value">{m.value == null ? 'n/a' : info.fmt(m.value)}</span>
+                  <span className="metric-rating">
+                    {m.rating === 'info' ? info.hint : `${m.rating.replace('-', ' ')} · ${info.hint}`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-muted small-note">
+            Measured in headless Chromium with an empty cache, from the machine running WebTestIQ.
+            Ratings use the Core Web Vitals thresholds.
+          </p>
+        </>
+      )}
+      {seo && (
+        <>
+          <div className="section-label" style={{ marginTop: '1.5rem' }}>
+            SEO <span className="section-label-count">{seo.passed}/{seo.checks.length} passed</span>
+          </div>
+          <CheckList checks={seo.checks} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function CheckList({ checks }) {
+  return (
+    <ul className="check-list">
+      {checks.map((c) => (
+        <li key={c.id} className={c.passed ? 'pass' : 'fail'}>
+          <span className="check-icon" aria-label={c.passed ? 'Passed' : 'Failed'}>{c.passed ? '✓' : '✗'}</span>
+          <div>
+            <div className="check-label">
+              {c.label}
+              {c.wcag && <span className="text-muted"> · WCAG {c.wcag}</span>}
+              {!c.passed && c.severity && <span className={`badge sev-${c.severity}`} style={{ marginLeft: '0.5rem' }}>{c.severity}</span>}
+            </div>
+            <div className="check-detail text-muted">{c.detail}</div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ─── Keyboard section (inside Accessibility tab) ────────────────────────────
+function KeyboardSection({ keyboard, onViewScreenshot }) {
+  if (!keyboard?.checks?.length) return null;
+  const failed = keyboard.checks.filter((c) => !c.passed).length;
+  return (
+    <div className="keyboard-section">
+      <div className="section-label">
+        <Keyboard size={14} aria-hidden="true" /> Keyboard navigation
+        <span className="section-label-count">{failed ? `${failed} issue${failed > 1 ? 's' : ''}` : 'all passed'}</span>
+      </div>
+      <p className="text-muted small-note">
+        WebTestIQ pressed Tab through the page like a keyboard-only user: {keyboard.uniqueReached} of{' '}
+        {keyboard.focusableCount} focusable elements were reached.
+      </p>
+      <CheckList checks={keyboard.checks} />
+      {keyboard.unreached?.length > 0 && (
+        <details className="kb-details">
+          <summary>Elements keyboard users cannot reach ({keyboard.unreached.length})</summary>
+          <ul>{keyboard.unreached.map((u, i) => (
+            <li key={i}><code>{u.selector}</code> {u.text && `"${u.text}"`} {u.reason && <span className="text-warning">— {u.reason}</span>}</li>
+          ))}</ul>
+        </details>
+      )}
+      {keyboard.missingIndicator?.length > 0 && (
+        <details className="kb-details">
+          <summary>Elements with no visible focus indicator ({keyboard.missingIndicator.length})</summary>
+          <ul>{keyboard.missingIndicator.map((u, i) => (
+            <li key={i}><code>{u.selector}</code> {u.text && `"${u.text}"`}</li>
+          ))}</ul>
+        </details>
+      )}
+      {keyboard.screenshot?.data && (
+        <button className="btn-ghost-sm" style={{ marginTop: '0.75rem' }} onClick={() => onViewScreenshot(keyboard.screenshot)}>
+          <Camera size={14} aria-hidden="true" /> View focus screenshot
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ResultsPage() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
@@ -522,7 +747,8 @@ export default function ResultsPage() {
     </div>
   );
 
-  const { url, summary, ui, accessibility, api: apiResults, aiAnalysis, crawl, createdAt } = data;
+  const { url, summary, ui, accessibility, api: apiResults, aiAnalysis, crawl, createdAt,
+          links, performance, seo } = data;
 
   // ── Derive numbers from actual data, never fake ───────────────────────────
   const totalPassed = summary?.passed ?? 0;
@@ -607,6 +833,7 @@ export default function ResultsPage() {
     ...(ui?.screenshots || []).map(normaliseSS),
     ...(accessibility?.screenshots || []).map(normaliseSS),
     ...(crawl?.screenshots || []).map(s => normaliseSS({ ...s, status: s.status || 'auth' })),
+    ...(accessibility?.keyboard?.screenshot ? [normaliseSS(accessibility.keyboard.screenshot)] : []),
   ];
 
   // ── Crawl summary helpers ─────────────────────────────────────────────────
@@ -615,13 +842,15 @@ export default function ResultsPage() {
   const showCrawlBanner = hasAuthPages || crawlLimited;
 
   const tabs = [
-    { key: 'overview',      label: 'Overview' },
-    { key: 'crawl',         label: `🔍 Crawl${crawl ? ` (${crawl.totalVisited ?? 0})` : ''}` },
-    { key: 'ui',            label: `UI Tests${ui ? ` (${(ui.passed ?? 0) + (ui.failed ?? 0)})` : ''}` },
-    { key: 'accessibility', label: `Accessibility${(accessibility || uiDerivedA11yIssues.length > 0) ? ` (${totalA11yIssues} issue${totalA11yIssues !== 1 ? 's' : ''})` : ''}` },
-    { key: 'api',           label: `API Tests${apiResults ? ` (${(apiResults.passed ?? 0) + (apiResults.failed ?? 0)})` : ''}` },
-    { key: 'screenshots',   label: `📷 Screenshots${allScreenshots.length > 0 ? ` (${allScreenshots.length})` : ''}` },
-    { key: 'ai',            label: '🤖 AI Analysis' },
+    { key: 'overview',      Icon: LayoutGrid,        label: 'Overview' },
+    { key: 'crawl',         Icon: Search,            label: `Crawl${crawl ? ` (${crawl.totalVisited ?? 0})` : ''}` },
+    { key: 'ui',            Icon: MousePointerClick, label: `UI Tests${ui ? ` (${(ui.passed ?? 0) + (ui.failed ?? 0)})` : ''}` },
+    { key: 'accessibility', Icon: AccessibilityIcon, label: `Accessibility${(accessibility || uiDerivedA11yIssues.length > 0) ? ` (${totalA11yIssues} issue${totalA11yIssues !== 1 ? 's' : ''})` : ''}` },
+    { key: 'links',         Icon: Link2,             label: `Links${links ? ` (${links.broken} broken)` : ''}` },
+    { key: 'performance',   Icon: Gauge,             label: 'Performance & SEO' },
+    { key: 'api',           Icon: Plug,              label: `API Tests${apiResults ? ` (${(apiResults.passed ?? 0) + (apiResults.failed ?? 0)})` : ''}` },
+    { key: 'screenshots',   Icon: Camera,            label: `Screenshots${allScreenshots.length > 0 ? ` (${allScreenshots.length})` : ''}` },
+    { key: 'ai',            Icon: Sparkles,          label: 'AI Analysis' },
   ];
 
   const scoreClass = score >= 80 ? 'good' : score >= 50 ? 'ok' : 'bad';
@@ -633,7 +862,7 @@ export default function ResultsPage() {
         <div className="rp-header-left">
           <h1 className="page-title">Test Results</h1>
           <div className="rp-meta">
-            <span className="rp-url" title={url}>🌐 {url}</span>
+            <a className="rp-url" href={url} target="_blank" rel="noreferrer noopener" title={url}><Globe size={14} aria-hidden="true" /> {url} <ExternalLink size={12} aria-hidden="true" /></a>
             {createdAt && (
               <span className="rp-date text-muted">
                 {new Date(createdAt).toLocaleString()}
@@ -642,6 +871,8 @@ export default function ResultsPage() {
           </div>
         </div>
         <div className="header-actions">
+          <a className="btn-ghost-sm" href={getExportUrl(sessionId, 'html')} download id="export-html-btn"><Download size={14} aria-hidden="true" /> HTML report</a>
+          <a className="btn-ghost-sm" href={getExportUrl(sessionId, 'pdf')} download id="export-pdf-btn"><Download size={14} aria-hidden="true" /> PDF report</a>
           <button className="btn-ghost-sm" onClick={() => navigate('/test')}>+ New Test</button>
           <button className="btn-ghost-sm" onClick={() => navigate('/reports')}>Reports →</button>
         </div>
@@ -650,7 +881,7 @@ export default function ResultsPage() {
       {/* ── Auth / Crawl Banner ── */}
       {showCrawlBanner && (
         <div className="crawl-banner fade-in" role="alert">
-          <span className="crawl-banner-icon">🔐</span>
+          <span className="crawl-banner-icon"><Lock size={18} aria-hidden="true" /></span>
           <div className="crawl-banner-body">
             <strong>
               {hasAuthPages
@@ -669,8 +900,16 @@ export default function ResultsPage() {
       {/* ── Score + Stats row ── */}
       <div className={`rp-score-row card score-${scoreClass}`}>
         <div className="rp-score-block">
-          <span className={`rp-score-val score-color-${scoreClass}`}>{score}%</span>
-          <span className="rp-score-lbl">Quality Score</span>
+          <ScoreRing score={score} tone={scoreClass} />
+          <div className="rp-score-text">
+            <span className={`rp-score-val score-color-${scoreClass}`}>{score}%</span>
+            <span className="rp-score-lbl">Quality Score</span>
+            {(summary?.grade || score != null) && (
+              <span className={`grade-pill grade-${summary?.grade || gradeFor(score)} rp-grade`}>
+                Grade {summary?.grade || gradeFor(score)}
+              </span>
+            )}
+          </div>
         </div>
         <div className="rp-score-divider" aria-hidden="true" />
         <div className="rp-stats">
@@ -696,15 +935,24 @@ export default function ResultsPage() {
       </div>
 
       {/* ── Tabs ── */}
-      <div className="tabs" role="tablist" aria-label="Result sections">
-        {tabs.map(({ key, label }) => (
+      <div
+        className="tabs"
+        role="tablist"
+        aria-label="Result sections"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          el.classList.toggle('at-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+        }}
+      >
+        {tabs.map(({ key, label, Icon }) => (
           <button
             key={key}
             className={`tab-btn ${tab === key ? 'active' : ''}`}
             role="tab"
             aria-selected={tab === key}
-            onClick={() => setTab(key)}
+            onClick={(e) => { setTab(key); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }}
           >
+            <Icon size={15} aria-hidden="true" />
             {label}
           </button>
         ))}
@@ -718,7 +966,7 @@ export default function ResultsPage() {
           <div className="fade-in">
             {!crawl ? (
               <div className="not-run-msg">
-                <span className="not-run-icon">🔍</span>
+                <span className="not-run-icon"><Search size={22} /></span>
                 <p>Crawl data is not available for this session.</p>
                 <p className="not-run-hint">Re-run the test to get crawl results.</p>
               </div>
@@ -777,7 +1025,7 @@ export default function ResultsPage() {
                 {(crawl.authPages?.length ?? 0) > 0 && (
                   <div className="crawl-section">
                     <div className="crawl-section-hdr crawl-hdr-auth">
-                      🔐 Authentication Required ({crawl.authPages.length})
+                      <Lock size={13} aria-hidden="true" /> Authentication Required ({crawl.authPages.length})
                     </div>
                     <p className="crawl-auth-note text-muted">
                       These pages could not be tested. They require an authenticated session.
@@ -790,7 +1038,7 @@ export default function ResultsPage() {
                           : null;
                         return (
                           <div className="crawl-page-row crawl-row-auth" key={i}>
-                            <span className="crawl-row-icon">🔐</span>
+                            <span className="crawl-row-icon"><Lock size={13} aria-hidden="true" /></span>
                             <div className="crawl-row-info">
                               <span className="crawl-row-url">{p.url}</span>
                               {p.reason && (
@@ -852,11 +1100,12 @@ export default function ResultsPage() {
         {/* ── OVERVIEW ── */}
         {tab === 'overview' && (
           <div className="fade-in">
+            <ScoreBreakdown summary={summary} />
             <CategoryCards ui={ui} accessibility={accessibility} apiResults={apiResults} totalA11yIssues={totalA11yIssues} crawl={crawl} />
 
             {allIssues.length === 0 ? (
               <div className="success-msg" style={{ marginTop: '1.25rem' }}>
-                🎉 No issues detected across all test categories.
+                <PartyPopper size={18} aria-hidden="true" /> No issues detected across all test categories.
               </div>
             ) : (
               <>
@@ -884,7 +1133,7 @@ export default function ResultsPage() {
           <div className="fade-in">
             {!ui ? (
               <div className="not-run-msg">
-                <span className="not-run-icon">🖥️</span>
+                <span className="not-run-icon"><MousePointerClick size={22} /></span>
                 <p>UI testing was not run for this session.</p>
               </div>
             ) : (
@@ -893,7 +1142,7 @@ export default function ResultsPage() {
                   <span className="badge badge-success">✓ Passed: {ui.passed ?? 0}</span>
                   <span className="badge badge-danger">✗ Failed: {ui.failed ?? 0}</span>
                   {ui.screenshots?.length > 0 && (
-                    <span className="badge badge-info">📷 {ui.screenshots.length} screenshot{ui.screenshots.length > 1 ? 's' : ''}</span>
+                    <span className="badge badge-info"><Camera size={12} aria-hidden="true" /> {ui.screenshots.length} screenshot{ui.screenshots.length > 1 ? 's' : ''}</span>
                   )}
                 </div>
                 <div className="ui-test-list card">
@@ -930,15 +1179,22 @@ export default function ResultsPage() {
 
         {/* ── ACCESSIBILITY ── */}
         {tab === 'accessibility' && (
-          <A11yTab accessibility={accessibility} extraIssues={uiDerivedA11yIssues} onViewScreenshot={setLightbox} />
+          <>
+            <A11yTab accessibility={accessibility} extraIssues={uiDerivedA11yIssues} onViewScreenshot={setLightbox} />
+            <KeyboardSection keyboard={accessibility?.keyboard} onViewScreenshot={setLightbox} />
+          </>
         )}
 
         {/* ── API TESTS ── */}
+        {tab === 'links' && <LinksTab links={links} />}
+
+        {tab === 'performance' && <PerformanceTab performance={performance} seo={seo} />}
+
         {tab === 'api' && (
           <div className="fade-in">
             {!apiResults ? (
               <div className="not-run-msg">
-                <span className="not-run-icon">🔌</span>
+                <span className="not-run-icon"><Plug size={22} /></span>
                 <p>API Testing was not run — no API configuration was provided for this session.</p>
                 <p className="not-run-hint">
                   To run API tests, enable the API Testing module when starting a new test.
@@ -998,7 +1254,7 @@ export default function ResultsPage() {
           <div className="fade-in">
             {!aiAnalysis ? (
               <div className="not-run-msg">
-                <span className="not-run-icon">🤖</span>
+                <span className="not-run-icon"><Sparkles size={22} /></span>
                 <p>AI analysis is not available for this session.</p>
               </div>
             ) : (
@@ -1006,7 +1262,7 @@ export default function ResultsPage() {
                 {/* Header */}
                 <div className="ai-panel-header">
                   <div className="ai-panel-title-row">
-                    <span className="ai-big-icon" aria-hidden="true">🤖</span>
+                    <span className="ai-big-icon" aria-hidden="true"><Sparkles size={22} /></span>
                     <div>
                       <h2 className="ai-panel-title">AI Test Analysis</h2>
                       <p className="ai-panel-model">
@@ -1036,7 +1292,7 @@ export default function ResultsPage() {
                             <span className={`priority-dot dot-${priority}`} aria-hidden="true" />
                             <span className="ai-failure-name">{f.test}</span>
                             <span className={`badge ${priority === 'high' ? 'badge-danger' : 'badge-warning'}`}>
-                              {priority === 'high' ? '🔴 High' : '🟡 Medium'}
+                              {priority === 'high' ? 'High' : 'Medium'}
                             </span>
                           </div>
                           <p className="ai-failure-explanation">{f.explanation}</p>
@@ -1050,7 +1306,7 @@ export default function ResultsPage() {
                           )}
                           {f.suggestion && (
                             <div className="ai-suggestion">
-                              <span className="ai-sug-icon">💡</span>
+                              <span className="ai-sug-icon"><Lightbulb size={15} aria-hidden="true" /></span>
                               <span>{f.suggestion}</span>
                             </div>
                           )}
@@ -1081,7 +1337,7 @@ export default function ResultsPage() {
           <div className="fade-in">
             {allScreenshots.length === 0 ? (
               <div className="not-run-msg">
-                <span className="not-run-icon">📷</span>
+                <span className="not-run-icon"><Camera size={22} /></span>
                 <p>No screenshots were captured for this session.</p>
                 <p className="not-run-hint">
                   Screenshots are captured automatically during UI and accessibility testing.
@@ -1102,7 +1358,7 @@ export default function ResultsPage() {
                     const statusLabel =
                       ss.status === 'passed'       ? '✓ Passed' :
                       ss.status === 'failed'        ? '✗ Failed' :
-                      ss.status === 'accessibility' ? '♿ Accessibility' : 'ℹ Info';
+                      ss.status === 'accessibility' ? 'Accessibility' : 'Info';
                     return (
                       <div className="ss-card" key={i}>
                         <button
@@ -1116,7 +1372,7 @@ export default function ResultsPage() {
                             alt={ss.label || ss.name}
                             loading="lazy"
                           />
-                          <span className="ss-thumb-overlay">🔍 View</span>
+                          <span className="ss-thumb-overlay"><ZoomIn size={14} aria-hidden="true" /> View</span>
                         </button>
                         <div className="ss-meta">
                           <div className={`ss-status-badge ${statusCls}`}>{statusLabel}</div>

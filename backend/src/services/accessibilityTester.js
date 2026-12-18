@@ -7,6 +7,7 @@
 const { chromium } = require('playwright');
 const { AxeBuilder } = require('@axe-core/playwright');
 const logger = require('../utils/logger');
+const { runKeyboardTests } = require('./keyboardTester');
 
 const MAX_PAGES = 3;
 
@@ -38,6 +39,7 @@ async function runAccessibilityTests(targetUrl) {
     incomplete:   [],
     inapplicable: [],
     screenshots:  [],
+    keyboard:     null,
   };
 
   let browser;
@@ -198,6 +200,9 @@ async function runAccessibilityTests(targetUrl) {
         await scanPage.close().catch(() => {});
       }
     }
+
+    // Keyboard-only navigation checks on the start page (axe cannot press keys)
+    aggregated.keyboard = await runKeyboardTests(context, targetUrl);
 
   } catch (fatalErr) {
     logger.error(`Accessibility fatal error: ${fatalErr.message}`);

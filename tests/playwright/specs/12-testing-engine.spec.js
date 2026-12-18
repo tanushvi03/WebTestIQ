@@ -8,7 +8,8 @@
  *  ▸ URL validation (valid, invalid, missing, empty, non-http)
  *  ▸ Test session lifecycle (start → status → results)
  *  ▸ Result JSON shape (summary, ui, accessibility, api, crawl, aiAnalysis)
- *  ▸ Quality Score accuracy  (passed / total × 100)
+ *  ▸ Quality Score accuracy  (weighted average of category scores)
+ *  ▸ Broken-link check, performance/SEO, keyboard checks, report export
  *  ▸ Crawl data presence and structure
  *  ▸ Screenshot capture (at least 3 from a UI run)
  *  ▸ Accessibility scan results (violations array, passes array)
@@ -153,7 +154,7 @@ test.describe('Testing Engine — Result Shape (crawl-only)', () => {
   let sessionId;
   test.beforeAll(async ({ request }) => {
     const r = await startAndWaitForTest(request, 'https://example.com', {
-      runUi: false, runAccessibility: false, runApi: false,
+      runUi: false, runAccessibility: false, runApi: false, runLinks: false, runPerformance: false,
     });
     sessionId = r.sessionId;
   });
@@ -183,14 +184,12 @@ test.describe('Testing Engine — Result Shape (crawl-only)', () => {
     expect(s.total).toBe(s.passed + s.failed);
   });
 
-  test('score equals round(passed/total×100) when total > 0', async ({ request }) => {
+  test('crawl-only run: no categories scored, so score is 100 / grade A', async ({ request }) => {
     const res  = await request.get(`${BASE}/api/results/${sessionId}`);
     const data = await res.json();
-    const { passed, failed, total, score } = data.summary;
-    if (total > 0) {
-      const expected = Math.round((passed / total) * 100);
-      expect(score).toBe(expected);
-    }
+    expect(data.summary.categories).toEqual([]);
+    expect(data.summary.score).toBe(100);
+    expect(data.summary.grade).toBe('A');
   });
 
   test('crawl-only run: ui and accessibility fields are null', async ({ request }) => {
@@ -314,13 +313,22 @@ test.describe('Testing Engine — UI Test Results', () => {
     expect(ui.passed + ui.failed).toBe(ui.tests.length);
   });
 
-  test('summary score is consistent with ui passed/failed', async ({ request }) => {
+  test('summary score is the weighted average of category scores', async ({ request }) => {
     const res  = await request.get(`${BASE}/api/results/${sessionId}`);
     const data = await res.json();
-    const { passed, failed, total, score } = data.summary;
-    if (total > 0) {
-      expect(score).toBe(Math.round((passed / total) * 100));
-    }
+    const { score, categories } = data.summary;
+    expect(categories.length).toBeGreaterThan(0);
+    const wSum = categories.reduce((s, c) => s + c.weight, 0);
+    const expected = Math.round(categories.reduce((s, c) => s + c.score * c.weight, 0) / wSum);
+    expect(score).toBe(expected);
+  });
+
+  test('UI category score equals UI passed / total', async ({ request }) => {
+    const res  = await request.get(`${BASE}/api/results/${sessionId}`);
+    const data = await res.json();
+    const ui   = data.summary.categories.find((c) => c.key === 'ui');
+    const { passed, failed } = data.ui;
+    expect(ui.score).toBe(Math.round((passed / (passed + failed)) * 100));
   });
 });
 
@@ -425,5 +433,75 @@ test.describe('Testing Engine — History & Reports', () => {
     const body = await res.json();
     expect(body.status).toBe('ok');
     expect(typeof body.timestamp).toBe('string');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GROUP — Links, Performance & SEO, Keyboard, Report Export
+// ─────────────────────────────────────────────────────────────────────────────
+test.describe('Testing Engine — Links, Performance, Keyboard, Export', () => {
+  test.setTimeout(240_000);
+  let sessionId;
+
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(240_000);
+    ({ sessionId } = await startAndWaitForTest(request, 'https://example.com', {
+      runUi: false, runAccessibility: true, runApi: false, runLinks: true, runPerformance: true,
+    }));
+  });
+
+  test('links result has counts and per-link status', async ({ request }) => {
+    const data = await (await request.get(`${BASE}/api/results/${sessionId}`)).json();
+    const l = data.links;
+    expect(l).toBeTruthy();
+    expect(l.checked).toBe(l.results.length);
+    expect(l.ok + l.broken + l.blocked).toBe(l.checked);
+    for (const r of l.results) expect(['ok', 'broken', 'blocked']).toContain(r.status);
+  });
+
+  test('performance metrics are rated and scored 0–100', async ({ request }) => {
+    const data = await (await request.get(`${BASE}/api/results/${sessionId}`)).json();
+    const keys = data.performance.metrics.map((m) => m.key);
+    for (const k of ['ttfb', 'fcp', 'lcp', 'cls', 'load', 'requests', 'bytes']) expect(keys).toContain(k);
+    expect(data.performance.score).toBeGreaterThanOrEqual(0);
+    expect(data.performance.score).toBeLessThanOrEqual(100);
+  });
+
+  test('SEO checks report passed + failed = total', async ({ request }) => {
+    const data = await (await request.get(`${BASE}/api/results/${sessionId}`)).json();
+    expect(data.seo.passed + data.seo.failed).toBe(data.seo.checks.length);
+  });
+
+  test('keyboard checks run inside the accessibility stage', async ({ request }) => {
+    const data = await (await request.get(`${BASE}/api/results/${sessionId}`)).json();
+    const ids = data.accessibility.keyboard.checks.map((c) => c.id);
+    for (const id of ['keyboard-reachable', 'no-keyboard-trap', 'focus-visible', 'skip-link']) expect(ids).toContain(id);
+  });
+
+  test('summary has a category per module that ran, plus a grade', async ({ request }) => {
+    const data = await (await request.get(`${BASE}/api/results/${sessionId}`)).json();
+    const keys = data.summary.categories.map((c) => c.key).sort();
+    expect(keys).toEqual(['accessibility', 'links', 'performance', 'seo']);
+    expect(['A', 'B', 'C', 'D', 'F']).toContain(data.summary.grade);
+  });
+
+  test('HTML export downloads a standalone report', async ({ request }) => {
+    const res = await request.get(`${BASE}/api/reports/${sessionId}/export?format=html`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('text/html');
+    expect(res.headers()['content-disposition']).toContain('attachment');
+    expect(await res.text()).toContain('WebTestIQ quality report');
+  });
+
+  test('PDF export returns a PDF file', async ({ request }) => {
+    const res = await request.get(`${BASE}/api/reports/${sessionId}/export?format=pdf`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toBe('application/pdf');
+    expect((await res.body()).subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  test('export rejects unknown format and unknown session', async ({ request }) => {
+    expect((await request.get(`${BASE}/api/reports/${sessionId}/export?format=doc`)).status()).toBe(400);
+    expect((await request.get(`${BASE}/api/reports/00000000-0000-0000-0000-000000000000/export`)).status()).toBe(404);
   });
 });

@@ -19,7 +19,7 @@ let sessionId;
 test.beforeAll(async ({ request }) => {
   // example.com is a simple public page — good for verifying crawl structure
   const result = await startAndWaitForTest(request, 'https://example.com', {
-    runUi: false, runAccessibility: false, runApi: false,
+    runUi: false, runAccessibility: false, runApi: false, runLinks: false, runPerformance: false,
   });
   sessionId = result.sessionId;
 });

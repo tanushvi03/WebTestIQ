@@ -16,6 +16,7 @@ router.get('/', (_req, res) => {
     passed:         r.summary?.passed  ?? 0,
     failed:         r.summary?.failed  ?? 0,
     score:          r.summary?.score   ?? null,
+    grade:          r.summary?.grade   ?? null,
     a11yViolations: r.accessibility?.violations?.length ?? 0,
   }));
   return res.json(all);

@@ -2,13 +2,32 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { startTest, getTestStatus } from '../services/api';
 import toast from 'react-hot-toast';
+import {
+  MousePointerClick, Accessibility, Link2, Gauge, Plug, Globe, Play, Check, X, Loader2, ArrowRight, Info, RotateCcw,
+} from 'lucide-react';
 import './TestingPage.css';
+
+const MODULES = [
+  { key: 'runUi',            Icon: MousePointerClick, label: 'UI / Browser',      desc: 'Playwright · 8 checks' },
+  { key: 'runAccessibility', Icon: Accessibility,     label: 'Accessibility',     desc: 'axe-core + keyboard' },
+  { key: 'runLinks',         Icon: Link2,             label: 'Broken Links',      desc: 'Internal + external' },
+  { key: 'runPerformance',   Icon: Gauge,             label: 'Performance & SEO', desc: 'Web Vitals + meta' },
+  { key: 'runApi',           Icon: Plug,              label: 'API Testing',       desc: 'Newman smoke tests' },
+];
+
+const EXAMPLES = [
+  { label: 'example.com',            url: 'https://example.com' },
+  { label: 'W3C inaccessible demo',  url: 'https://www.w3.org/WAI/demos/bad/before/home.html' },
+  { label: 'Local demo site',        url: 'http://localhost:8085/index.html' },
+];
 
 const STAGES = [
   { key: 'url_validation',    label: 'URL Validation'       },
   { key: 'crawling',          label: 'Crawling'             },
+  { key: 'link_check',        label: 'Broken-Link Check'    },
   { key: 'ui_testing',        label: 'UI Testing'           },
-  { key: 'accessibility',     label: 'Accessibility Scan'   },
+  { key: 'accessibility',     label: 'Accessibility Scan + Keyboard' },
+  { key: 'performance',       label: 'Performance & SEO'    },
   { key: 'api_testing',       label: 'API Testing'          },
   { key: 'ai_analysis',       label: 'AI Analysis'          },
   { key: 'report_generation', label: 'Report Generation'    },
@@ -33,6 +52,8 @@ export default function TestingPage() {
   const [options, setOptions]   = useState({
     runUi:            true,
     runAccessibility: true,
+    runLinks:         true,
+    runPerformance:   true,
     runApi:           false,
   });
 
@@ -41,6 +62,14 @@ export default function TestingPage() {
   const [status, setStatus]       = useState(null);
 
   const pollRef = useRef(null);
+  const [startedAt, setStartedAt] = useState(null);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (phase !== 'running') return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
 
   // Cleanup on unmount
   useEffect(() => () => clearInterval(pollRef.current), []);
@@ -51,6 +80,8 @@ export default function TestingPage() {
     setUrlError('');
     setPhase('running');
     setStatus(null);
+    setStartedAt(Date.now());
+    setNow(Date.now());
 
     try {
       const data = await startTest(url.trim(), options);
@@ -81,19 +112,27 @@ export default function TestingPage() {
   };
 
   const stageIcon = (s) => {
-    if (s === 'completed') return <span className="stage-icon ok" aria-label="Completed">✓</span>;
-    if (s === 'running')   return <span className="stage-icon spin" aria-label="Running"><span className="spinner" /></span>;
-    if (s === 'failed')    return <span className="stage-icon fail" aria-label="Failed">✗</span>;
-    return <span className="stage-icon pending" aria-label="Pending">○</span>;
+    if (s === 'completed') return <span className="stage-icon ok" aria-label="Completed"><Check size={14} strokeWidth={3} /></span>;
+    if (s === 'running')   return <span className="stage-icon spin" aria-label="Running"><Loader2 size={14} className="spin-icon" /></span>;
+    if (s === 'failed')    return <span className="stage-icon fail" aria-label="Failed"><X size={14} strokeWidth={3} /></span>;
+    return <span className="stage-icon pending" aria-label="Pending" />;
   };
+
+  const doneCount = STAGES.filter(({ key }) => getStageStatus(key) === 'completed').length;
+  const pct = phase === 'done' ? 100 : Math.round((doneCount / STAGES.length) * 100);
+  const elapsed = startedAt ? Math.max(0, Math.round(((phase === 'running' ? now : now) - startedAt) / 1000)) : 0;
+  const selectedCount = MODULES.filter((m) => options[m.key]).length;
 
   return (
     <div className="testing-page fade-in">
       <div className="page-header">
-        <h1 className="page-title">New Test</h1>
-        <p className="page-sub text-secondary">
-          Enter a target website URL to start automated testing
-        </p>
+        <div>
+          <p className="page-eyebrow">Run</p>
+          <h1 className="page-title">New Test</h1>
+          <p className="page-sub">
+            Enter a target website URL to start automated testing
+          </p>
+        </div>
       </div>
 
       {/* ── Input Form ── */}
@@ -102,63 +141,78 @@ export default function TestingPage() {
           <div className="field">
             <label htmlFor="target-url">Target Website URL</label>
             <div className="url-input-row">
-              <input
-                id="target-url"
-                type="url"
-                placeholder="https://example.com"
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  if (urlError) setUrlError('');
-                }}
-                aria-describedby={urlError ? 'url-err' : undefined}
-                aria-invalid={!!urlError}
-                autoFocus
-              />
+              <div className="url-input-wrap">
+                <Globe size={18} className="url-input-icon" aria-hidden="true" />
+                <input
+                  id="target-url"
+                  type="url"
+                  placeholder="https://example.com"
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    if (urlError) setUrlError('');
+                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && url) handleStart(); }}
+                  aria-describedby={urlError ? 'url-err' : 'url-hint'}
+                  aria-invalid={!!urlError}
+                  autoFocus
+                />
+              </div>
               <button
                 className="btn-start"
                 onClick={handleStart}
                 disabled={!url}
                 id="start-testing-btn"
               >
-                ▶ Start Testing
+                <Play size={15} aria-hidden="true" /> Start Testing
               </button>
             </div>
-            {urlError && (
+            {urlError ? (
               <span id="url-err" className="field-error" role="alert">{urlError}</span>
+            ) : (
+              <div id="url-hint" className="examples">
+                <span className="examples-label">Try:</span>
+                {EXAMPLES.map((ex) => (
+                  <button key={ex.url} type="button" className="example-chip" onClick={() => setUrl(ex.url)}>
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
-          <div className="options-section">
-            <p className="options-label">Test modules</p>
+          <fieldset className="options-section">
+            <legend className="options-label">
+              Test modules <span className="options-count">{selectedCount} of {MODULES.length} selected</span>
+            </legend>
             <div className="options-grid">
-              {[
-                { key: 'runUi',            icon: '🖥️', label: 'UI / Browser',     desc: 'Playwright' },
-                { key: 'runAccessibility', icon: '♿', label: 'Accessibility',     desc: 'axe-core'   },
-                { key: 'runApi',           icon: '🔌', label: 'API Testing',       desc: 'Newman'     },
-              ].map(({ key, icon, label, desc }) => (
+              {MODULES.map(({ key, Icon, label, desc }) => (
                 <label
                   key={key}
                   className={`option-card ${options[key] ? 'selected' : ''}`}
                 >
                   <input
                     type="checkbox"
+                    className="sr-only"
                     checked={options[key]}
                     onChange={(e) => setOptions((prev) => ({ ...prev, [key]: e.target.checked }))}
-                    aria-label={label}
                   />
-                  <span className="option-icon">{icon}</span>
+                  <span className="option-check" aria-hidden="true">{options[key] && <Check size={11} strokeWidth={3.5} />}</span>
+                  <span className="option-icon" aria-hidden="true"><Icon size={18} /></span>
                   <span className="option-label">{label}</span>
-                  <span className="option-desc text-muted">{desc}</span>
+                  <span className="option-desc">{desc}</span>
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           <div className="disclaimer">
-            <strong>Note:</strong> The platform performs predefined automated tests. Results depend on
-            the target site's structure. Custom selectors and business-logic tests can be added as
-            needed.
+            <Info size={15} aria-hidden="true" />
+            <span>
+              <strong>Note:</strong> The platform performs predefined automated tests. Results depend on
+              the target site's structure. Custom selectors and business-logic tests can be added as
+              needed.
+            </span>
           </div>
         </div>
       )}
@@ -167,15 +221,13 @@ export default function TestingPage() {
       {(phase === 'running' || phase === 'done' || phase === 'error') && (
         <div className="progress-card card fade-in">
           <div className="progress-header">
-            <div>
+            <div className="progress-head-text">
               <h2 className="progress-title">
                 {phase === 'running' && <><span className="pulse-dot" aria-hidden="true" /> Testing in progress…</>}
                 {phase === 'done'    && '✓ Testing complete'}
                 {phase === 'error'   && '✗ Testing encountered errors'}
               </h2>
-              <p className="text-secondary" style={{ fontSize: '0.875rem', marginTop: '0.25rem' }}>
-                {url}
-              </p>
+              <p className="progress-url">{url}</p>
             </div>
             {phase === 'done' && (
               <button
@@ -183,9 +235,19 @@ export default function TestingPage() {
                 onClick={() => navigate(`/results/${sessionId}`)}
                 id="view-results-btn"
               >
-                View Results →
+                View Results <ArrowRight size={16} aria-hidden="true" />
               </button>
             )}
+          </div>
+
+          <div className="progress-meter">
+            <div className="progress-meter-top">
+              <span>{doneCount} of {STAGES.length} stages</span>
+              <span>{elapsed}s elapsed</span>
+            </div>
+            <div className="progress-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Test progress">
+              <span className={phase === 'error' ? 'error' : ''} style={{ width: `${pct}%` }} />
+            </div>
           </div>
 
           <div className="stages-list" role="list" aria-label="Test stages">
@@ -204,16 +266,16 @@ export default function TestingPage() {
           </div>
 
           {status?.message && (
-            <p className="status-message text-secondary">{status.message}</p>
+            <p className="status-message" aria-live="polite">{status.message}</p>
           )}
 
           {phase === 'error' && (
             <button
-              className="btn-link"
-              style={{ marginTop: '1rem' }}
+              className="btn-ghost-sm"
+              style={{ alignSelf: 'flex-start' }}
               onClick={() => { setPhase('idle'); setStatus(null); }}
             >
-              ← Try again
+              <RotateCcw size={14} aria-hidden="true" /> Try again
             </button>
           )}
         </div>

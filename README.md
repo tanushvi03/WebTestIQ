@@ -172,6 +172,7 @@ Test specs:
 | `GET`  | `/api/results/:sessionId` | Fetch full test results |
 | `GET`  | `/api/reports` | List all saved reports |
 | `GET`  | `/api/reports/:sessionId` | Get one report |
+| `GET`  | `/api/reports/:sessionId/export?format=html\|pdf` | Download a standalone HTML or PDF report |
 | `GET`  | `/api/history` | List all test history entries |
 
 ### POST /api/test/start — Request body
@@ -182,6 +183,8 @@ Test specs:
   "options": {
     "runUi":            true,
     "runAccessibility": true,
+    "runLinks":         true,
+    "runPerformance":   true,
     "runApi":           false
   }
 }
@@ -191,6 +194,46 @@ Test specs:
 
 ```json
 { "sessionId": "uuid-v4" }
+```
+
+---
+
+## What each test run checks
+
+| Stage | What it does | Tool |
+|-------|--------------|------|
+| Crawl | Visits up to 10 same-site pages; classifies each as public, login-required or error | Playwright |
+| Broken links | Requests up to 150 links found while crawling (internal **and** external). 4xx/5xx/DNS failures = broken; 401/403/429/999 = blocked by the server (not counted as broken); >3 s = slow | Node `fetch` |
+| UI | 8 checks: page load, title, links, buttons, image alt text, forms, inputs, console errors | Playwright |
+| Accessibility | WCAG 2.0/2.1 A + AA and best-practice rules on up to 3 pages, with a screenshot per violation | axe-core |
+| Keyboard | Presses Tab through the page like a keyboard-only user: reachability (2.1.1), keyboard traps (2.1.2), skip link (2.4.1), tab order (2.4.3), visible focus (2.4.7), focus not hidden | Playwright |
+| Performance | TTFB, FCP, LCP, CLS, load time, request count and page weight, rated with Core Web Vitals thresholds | Playwright + browser Performance APIs |
+| SEO | Title and meta description length, viewport, `lang`, one `<h1>`, heading order, `noindex`, canonical, Open Graph | Playwright |
+| API (optional) | Smoke-tests common endpoints or a supplied Postman collection | Newman |
+| AI analysis | Plain-language explanation and suggested fixes | OpenAI / Gemini / offline rules |
+
+### Quality Score
+
+Every category gets its own 0–100 score and a letter grade. The overall score is a weighted average of the categories that ran:
+
+| Category | Weight | How it is scored |
+|----------|--------|------------------|
+| Accessibility | 30 | 100 minus a penalty per axe violation / failed keyboard check: critical 20, serious 12, moderate 6, minor 3 |
+| UI | 20 | UI checks passed ÷ total |
+| Performance | 20 | Weighted Web Vitals ratings (good = full points, needs improvement = half) |
+| Links | 15 | 100 − 10 per broken link − 2 per slow link (max −10) |
+| SEO | 10 | SEO checks passed ÷ total |
+| API | 5 | Endpoints healthy ÷ total |
+
+Grades: A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 50, F < 50.
+
+### Demo target with known problems
+
+`tests/fixtures/demo-site/` is a small, deliberately flawed site (broken links, a dead domain, focus-stealing link, no focus outlines, positive tabindex, missing alt text, low contrast, missing SEO tags) for demonstrating what WebTestIQ finds:
+
+```bash
+python3 -m http.server 8085 -d tests/fixtures/demo-site
+# then test http://localhost:8085/index.html
 ```
 
 ---
@@ -232,6 +275,9 @@ Newman
 | UI Automation | Playwright (Chromium headless) |
 | Accessibility | axe-core + @axe-core/playwright |
 | API Testing | Newman (Postman collections) |
+| Keyboard, performance & SEO | Playwright (real keyboard input, browser Performance APIs) |
+| Link checking | Node.js built-in `fetch` with concurrency limit |
+| Report export | Standalone HTML; PDF rendered with Playwright `page.pdf()` |
 | AI Analysis | OpenAI GPT-4o-mini / Google Gemini 1.5 Flash / Offline fallback |
 | Storage | JSON files (backend/results/) |
 | Logging | Winston |

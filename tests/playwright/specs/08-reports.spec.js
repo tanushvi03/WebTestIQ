@@ -42,12 +42,12 @@ test.describe('Reports Page', () => {
     await expect(cards.first().locator('.report-url')).not.toBeEmpty();
   });
 
-  test('if reports exist — "View full report" link is clickable', async ({ page }) => {
+  test('if reports exist — "Full report" link is clickable', async ({ page }) => {
     const cards = page.locator('.report-card');
     const count = await cards.count();
     if (count === 0) return;
 
-    await cards.first().locator('text=View full report').click();
+    await cards.first().getByRole('button', { name: /Full report/ }).click();
     await expect(page).toHaveURL(/\/results\/.+/);
   });
 

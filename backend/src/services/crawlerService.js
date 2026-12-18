@@ -183,6 +183,29 @@ async function discoverLinks(page, origin) {
   }
 }
 
+/**
+ * Collect every http(s) link on the page (internal and external) for the
+ * broken-link checker. Fragments are stripped so /a#x and /a#y count once.
+ */
+async function collectAllLinks(page) {
+  try {
+    return await page.$$eval('a[href]', (anchors) =>
+      anchors
+        .map((a) => {
+          try {
+            const u = new URL(a.href);
+            if (!u.protocol.startsWith('http')) return null;
+            u.hash = '';
+            return { url: u.href, text: (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 80) };
+          } catch { return null; }
+        })
+        .filter(Boolean)
+    );
+  } catch {
+    return [];
+  }
+}
+
 // ── Main export ───────────────────────────────────────────────────────────────
 
 /**
@@ -213,9 +236,11 @@ async function crawlSite(targetUrl) {
     errorPages:      [],
     limited:         false,
     screenshots:     [],
+    links:           [],   // every link found on public pages → broken-link checker
   };
 
   const visited    = new Set();
+  const linkMap    = new Map();   // url → { url, foundOn, text, internal }
   const queue      = [targetUrl];
   const origin     = new URL(targetUrl).origin;
 
@@ -292,6 +317,18 @@ async function crawlSite(targetUrl) {
           result.publicPages.push({ ...entry, status: 'public', reason: '' });
           logger.info(`  ✓ Public: ${url}`);
 
+          // Record every link (internal + external) for the link checker
+          for (const l of await collectAllLinks(page)) {
+            if (!linkMap.has(l.url)) {
+              linkMap.set(l.url, {
+                url:      l.url,
+                text:     l.text,
+                foundOn:  url,
+                internal: new URL(l.url).origin === origin,
+              });
+            }
+          }
+
           // Discover and enqueue new same-origin links
           const links = await discoverLinks(page, origin);
           for (const link of links) {
@@ -321,6 +358,7 @@ async function crawlSite(targetUrl) {
     // Record whether we hit the page cap
     result.limited = queue.length > 0;
     result.totalDiscovered = visited.size + queue.length;
+    result.links = [...linkMap.values()];
 
   } catch (fatalErr) {
     logger.error(`Crawler fatal error: ${fatalErr.message}`);

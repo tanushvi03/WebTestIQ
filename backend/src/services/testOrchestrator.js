@@ -2,7 +2,8 @@
  * Test Orchestrator
  *
  * Pipeline:
- *   URL Validation → Crawl → UI Tests → Accessibility → API → AI Analysis → Report
+ *   URL Validation → Crawl → Link Check → UI Tests → Accessibility (+ keyboard)
+ *   → Performance & SEO → API → AI Analysis → Report
  *
  * The crawl stage runs before UI/accessibility tests.  It classifies every
  * discovered page as public / auth_required / error.  Auth-required pages are
@@ -17,6 +18,9 @@ const { runUiTests }            = require('./uiTester');
 const { runAccessibilityTests } = require('./accessibilityTester');
 const { runApiTests }           = require('./apiTester');
 const { analyzeResults }        = require('./aiAnalyzer');
+const { checkLinks }            = require('./linkChecker');
+const { runPerformanceTests }   = require('./performanceTester');
+const { computeSummary }        = require('../utils/scoring');
 const logger                    = require('../utils/logger');
 
 /** In-memory session store: sessionId → session object */
@@ -33,9 +37,11 @@ function createSession(url, options = {}) {
     createdAt: new Date().toISOString(),
     stages: {
       url_validation:    'pending',
-      crawling:          'pending',   // ← new stage
+      crawling:          'pending',
+      link_check:        'pending',
       ui_testing:        'pending',
       accessibility:     'pending',
+      performance:       'pending',
       api_testing:       'pending',
       ai_analysis:       'pending',
       report_generation: 'pending',
@@ -69,7 +75,10 @@ async function runSession(sessionId) {
     }
     updateStage(session, 'url_validation', 'completed', 'URL validated');
 
-    const { runUi = true, runAccessibility = true, runApi = false } = session.options;
+    const {
+      runUi = true, runAccessibility = true, runApi = false,
+      runLinks = true, runPerformance = true,
+    } = session.options;
 
     // ── Stage 2: Crawl ────────────────────────────────────────────────────────
     updateStage(session, 'crawling', 'running', 'Crawling website…');
@@ -81,6 +90,19 @@ async function runSession(sessionId) {
       `${crawlResults.authPages.length} auth-required, ` +
       `${crawlResults.errorPages.length} errors`;
     updateStage(session, 'crawling', 'completed', crawlMsg);
+
+    // ── Stage 2b: Broken-link check ──────────────────────────────────────────
+    let linkResults = null;
+    if (runLinks && crawlResults.links?.length) {
+      updateStage(session, 'link_check', 'running', `Checking ${Math.min(crawlResults.links.length, 150)} links…`);
+      linkResults = await checkLinks(crawlResults.links);
+      updateStage(session, 'link_check', 'completed',
+        `Links: ${linkResults.broken} broken of ${linkResults.checked}`);
+    } else {
+      updateStage(session, 'link_check', 'completed', runLinks ? 'No links found' : 'Skipped');
+    }
+    // Links now live in linkResults; don't store them twice
+    delete crawlResults.links;
 
     // ── Stage 3: UI Testing ───────────────────────────────────────────────────
     let uiResults = null;
@@ -106,6 +128,17 @@ async function runSession(sessionId) {
       updateStage(session, 'accessibility', 'completed', 'Skipped');
     }
 
+    // ── Stage 4b: Performance & SEO ──────────────────────────────────────────
+    let perfResults = null;
+    if (runPerformance) {
+      updateStage(session, 'performance', 'running', 'Measuring performance & SEO…');
+      perfResults = await runPerformanceTests(session.url);
+      updateStage(session, 'performance', 'completed',
+        `Performance ${perfResults.performance?.score ?? 'n/a'}, SEO ${perfResults.seo?.score ?? 'n/a'}`);
+    } else {
+      updateStage(session, 'performance', 'completed', 'Skipped');
+    }
+
     // ── Stage 5: API Testing ──────────────────────────────────────────────────
     let apiResults = null;
     if (runApi) {
@@ -118,6 +151,12 @@ async function runSession(sessionId) {
       updateStage(session, 'api_testing', 'completed', 'Skipped');
     }
 
+    // Category scores + weighted overall Quality Score (see utils/scoring.js)
+    const summary = computeSummary({
+      ui: uiResults, accessibility: a11yResults, api: apiResults,
+      links: linkResults, perf: perfResults,
+    });
+
     // ── Stage 6: AI Analysis ──────────────────────────────────────────────────
     updateStage(session, 'ai_analysis', 'running', 'Running AI analysis…');
     const aiAnalysis = await analyzeResults({
@@ -126,39 +165,27 @@ async function runSession(sessionId) {
       accessibility: a11yResults,
       api:           apiResults,
       crawl:         crawlResults,   // pass crawl context to AI analyser
+      links:         linkResults,
+      perf:          perfResults,
+      summary,
     });
     updateStage(session, 'ai_analysis', 'completed', 'AI analysis complete');
 
     // ── Stage 7: Report Generation ────────────────────────────────────────────
     updateStage(session, 'report_generation', 'running', 'Generating report…');
 
-    // Quality Score counts — auth-required pages are NOT counted as failures
-    const uiPassed       = uiResults?.passed          ?? 0;
-    const uiFailed       = uiResults?.failed          ?? 0;
-    const apiPassed      = apiResults?.passed         ?? 0;
-    const apiFailed      = apiResults?.failed         ?? 0;
-    const a11yViolations = a11yResults?.violations?.length ?? 0;
-    const a11yPassed     = a11yResults?.passes?.length     ?? 0;
-
-    const totalPassed = uiPassed + apiPassed + a11yPassed;
-    const totalFailed = uiFailed + apiFailed + a11yViolations;
-
     const finalResult = {
       sessionId:  session.sessionId,
       url:        session.url,
       status:     'completed',
       createdAt:  session.createdAt,
-      summary: {
-        passed: totalPassed,
-        failed: totalFailed,
-        total:  totalPassed + totalFailed,
-        score:  (totalPassed + totalFailed)
-          ? Math.round((totalPassed / (totalPassed + totalFailed)) * 100)
-          : 100,
-      },
-      crawl:         crawlResults,   // ← new top-level field
+      summary,
+      crawl:         crawlResults,
+      links:         linkResults,
       ui:            uiResults,
       accessibility: a11yResults,
+      performance:   perfResults?.performance ?? null,
+      seo:           perfResults?.seo ?? null,
       api:           apiResults,
       aiAnalysis,
     };

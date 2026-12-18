@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import toast from 'react-hot-toast';
+import { Zap, CheckCircle2 } from 'lucide-react';
 import './LoginPage.css';
 
 export default function LoginPage() {
@@ -52,13 +53,30 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <div className="login-card card fade-in" role="main">
+      <aside className="login-aside" aria-hidden="true">
         <div className="login-brand">
-          <span className="logo-badge" aria-hidden="true">⚡</span>
+          <span className="logo-mark"><Zap size={16} strokeWidth={2.5} /></span>
+          <span>WebTestIQ</span>
+        </div>
+        <div className="login-aside-body">
+          <h2>Quality checks for any website, explained.</h2>
+          <ul>
+            <li><CheckCircle2 size={16} /> WCAG 2.1 + keyboard accessibility</li>
+            <li><CheckCircle2 size={16} /> Broken links, performance and SEO</li>
+            <li><CheckCircle2 size={16} /> AI fix suggestions and PDF reports</li>
+          </ul>
+        </div>
+        <p className="login-aside-foot">Playwright · axe-core · Newman · React · Node.js</p>
+      </aside>
+
+      <div className="login-card card fade-in" role="main">
+        <div className="login-brand login-brand-mobile">
+          <span className="logo-mark" aria-hidden="true"><Zap size={16} strokeWidth={2.5} /></span>
           <span>WebTestIQ</span>
         </div>
 
         <h1 className="login-title">Sign in</h1>
+        <p className="login-lead">Welcome back. Sign in to run and review tests.</p>
         <p className="login-sub text-secondary">
           Demo credentials: <code>admin</code> / <code>admin123</code>
         </p>

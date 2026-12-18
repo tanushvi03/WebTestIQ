@@ -40,6 +40,10 @@ export const listReports = () =>
 export const getReport = (sessionId) =>
   api.get(`/reports/${sessionId}`).then((r) => r.data);
 
+/** Download URL for a standalone report: format = 'html' | 'pdf' */
+export const getExportUrl = (sessionId, format = 'html') =>
+  `/api/reports/${sessionId}/export?format=${format}`;
+
 // ─── History ─────────────────────────────────────────────────────────────────
 
 /** List test history (summary of all past sessions) */

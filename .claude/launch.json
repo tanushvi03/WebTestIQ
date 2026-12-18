@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "start",
+        "--prefix",
+        "backend"
+      ],
+      "port": 5001
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "start",
+        "--prefix",
+        "frontend"
+      ],
+      "env": {
+        "BROWSER": "none"
+      },
+      "port": 3000
+    },
+    {
+      "name": "demo-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8085",
+        "-d",
+        "tests/fixtures/demo-site"
+      ],
+      "port": 8085
+    }
+  ]
+}

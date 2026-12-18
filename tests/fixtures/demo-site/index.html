@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- WebTestIQ demo target: a deliberately flawed page for showing what each
+     check detects. Serve with:  npx http-server tests/fixtures/demo-site -p 8085
+     (or python3 -m http.server 8085 -d tests/fixtures/demo-site) -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Shop</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; color: #222; }
+    a, button { outline: none; }               /* removes the focus indicator */
+    .faint { color: #bbb; background: #fff; }  /* fails colour contrast */
+    .hidden-link { position: absolute; left: -9999px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <a href="about.html">About</a> |
+    <a href="missing-page.html">Sale (broken)</a> |
+    <a href="https://nonexistent-domain-webtestiq.invalid/">Partner (dead domain)</a> |
+    <a href="#" onfocus="this.blur()">Account</a>
+    <a class="hidden-link" href="about.html">Hidden focusable link</a>
+  </div>
+  <h1>Welcome</h1>
+  <h3>Skipped a heading level</h3>
+  <p class="faint">This text is too light to read comfortably.</p>
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="200" height="100">
+  <form>
+    <input type="text" placeholder="Your email">
+    <button type="button" tabindex="3">Subscribe</button>
+    <div role="button">Fake button</div>
+  </form>
+</body>
+</html>
