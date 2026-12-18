@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { startTest, getTestStatus } from '../services/api';
+import { startTest, getTestStatus, getConfig } from '../services/api';
 import toast from 'react-hot-toast';
 import {
   MousePointerClick, Accessibility, Link2, Gauge, Plug, Globe, Play, Check, X, Loader2, ArrowRight, Info, RotateCcw,
@@ -64,6 +64,9 @@ export default function TestingPage() {
   const pollRef = useRef(null);
   const [startedAt, setStartedAt] = useState(null);
   const [now, setNow] = useState(Date.now());
+  const [config, setConfig] = useState({ publicDemo: false });
+
+  useEffect(() => { getConfig().then(setConfig); }, []);
 
   useEffect(() => {
     if (phase !== 'running') return undefined;
@@ -101,7 +104,8 @@ export default function TestingPage() {
         }
       }, 2000);
     } catch (e) {
-      toast.error('Failed to start test. Is the backend running?');
+      const serverMsg = e?.response?.data?.error;
+      toast.error(serverMsg || 'Failed to start test. Is the backend running?', { duration: 6000 });
       setPhase('idle');
     }
   };
@@ -172,7 +176,7 @@ export default function TestingPage() {
             ) : (
               <div id="url-hint" className="examples">
                 <span className="examples-label">Try:</span>
-                {EXAMPLES.map((ex) => (
+                {EXAMPLES.filter((ex) => !(config.publicDemo && ex.url.includes('localhost'))).map((ex) => (
                   <button key={ex.url} type="button" className="example-chip" onClick={() => setUrl(ex.url)}>
                     {ex.label}
                   </button>
@@ -209,6 +213,10 @@ export default function TestingPage() {
           <div className="disclaimer">
             <Info size={15} aria-hidden="true" />
             <span>
+              {config.publicDemo && (
+                <><strong>Public demo:</strong> public websites only, one test at a time,
+                  up to {config.rateLimitPerHour} tests per hour. Results are cleared when the server restarts.{' '}</>
+              )}
               <strong>Note:</strong> The platform performs predefined automated tests. Results depend on
               the target site's structure. Custom selectors and business-logic tests can be added as
               needed.

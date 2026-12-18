@@ -17,6 +17,7 @@ const MAX_LINKS   = 150;
 const CONCURRENCY = 8;
 const TIMEOUT_MS  = 10_000;
 const SLOW_MS     = 3_000;
+const { checkPublicTarget } = require('../utils/publicGuard');
 const USER_AGENT  = 'Mozilla/5.0 (compatible; WebTestIQ-LinkChecker/1.0)';
 const BLOCKED_CODES = new Set([401, 403, 429, 999]);
 
@@ -41,6 +42,10 @@ async function request(url, method) {
 
 async function checkOne(link) {
   const out = { ...link, code: null, ms: null, status: 'ok', error: null };
+  const target = await checkPublicTarget(link.url);
+  if (!target.ok) {
+    return { ...out, status: 'blocked', error: 'Skipped: private or local address (public demo)' };
+  }
   try {
     let r = await request(link.url, 'HEAD').catch(() => null);
     if (!r || r.code === 405 || r.code === 501 || r.code >= 400) {

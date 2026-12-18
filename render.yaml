@@ -1,0 +1,20 @@
+# Render Blueprint — New → Blueprint → pick this repo, and Render builds the Dockerfile.
+services:
+  - type: web
+    name: webtestiq
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: RATE_LIMIT_PER_HOUR
+        value: "6"
+      - key: MAX_CONCURRENT_TESTS
+        value: "1"
+      - key: AI_PROVIDER
+        value: none

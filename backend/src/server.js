@@ -15,6 +15,8 @@ const app  = express();
 const PORT = process.env.PORT || 5001;
 
 // ── Middleware ────────────────────────────────────────────────────────────────
+// Behind Render's proxy: trust one hop so req.ip is the visitor's address (rate limiting)
+app.set('trust proxy', 1);
 app.use(cors({ origin: ['http://localhost:3000', 'http://127.0.0.1:3000'] }));
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -35,6 +37,12 @@ app.use('/api/cucumber', cucumberRoutes);
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Lets the UI show a "public demo" notice and its limits
+app.get('/api/config', (_req, res) => {
+  const { PUBLIC_MODE } = require('./utils/publicGuard');
+  res.json({ publicDemo: PUBLIC_MODE, rateLimitPerHour: Number(process.env.RATE_LIMIT_PER_HOUR || 6) });
 });
 
 // ── Serve React build in production ──────────────────────────────────────────

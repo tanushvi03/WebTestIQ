@@ -204,11 +204,21 @@ async function runSession(sessionId) {
   }
 }
 
-function startTest(url, options) {
+let activeCount = 0;
+/** Number of test sessions currently running (used to cap load on public hosts). */
+function activeTests() { return activeCount; }
+
+function startTest(url, options = {}) {
+  // A public instance must never let a visitor point Newman at a file on the server.
+  if (process.env.PUBLIC_DEMO === 'true') {
+    const { collectionPath, ...safe } = options; // eslint-disable-line no-unused-vars
+    options = safe;
+  }
   const session = createSession(url, options);
-  runSession(session.sessionId).catch((e) =>
-    logger.error(`runSession uncaught: ${e.message}`)
-  );
+  activeCount++;
+  runSession(session.sessionId)
+    .catch((e) => logger.error(`runSession uncaught: ${e.message}`))
+    .finally(() => { activeCount--; });
   return { sessionId: session.sessionId };
 }
 
@@ -223,4 +233,4 @@ function getStatus(sessionId) {
   };
 }
 
-module.exports = { startTest, getStatus };
+module.exports = { startTest, getStatus, activeTests };

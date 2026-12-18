@@ -47,6 +47,10 @@ export const getExportUrl = (sessionId, format = 'html') =>
 // ─── History ─────────────────────────────────────────────────────────────────
 
 /** List test history (summary of all past sessions) */
+/** Server settings, e.g. whether this is the rate-limited public demo. */
+export const getConfig = () =>
+  api.get('/config').then((r) => r.data).catch(() => ({ publicDemo: false }));
+
 export const getHistory = () =>
   api.get('/history').then((r) => r.data);
 

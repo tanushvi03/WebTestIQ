@@ -116,6 +116,23 @@ Demo login: `admin` / `admin123`
 
 ---
 
+## Deploy (Render, free plan)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/tanushvi03/WebTestIQ)
+
+The repo ships a `Dockerfile` (Playwright image with Chromium, Express API and the built React app in one container) and a `render.yaml` Blueprint. Click the button, or in Render choose **New → Blueprint** and pick this repository.
+
+The hosted copy runs with `PUBLIC_DEMO=true`, which turns on safety limits for a server that opens any URL a stranger types:
+
+| Limit | Default | Env var |
+|---|---|---|
+| Only public websites (localhost, private, link-local and cloud-metadata addresses are refused, after DNS) | on | `PUBLIC_DEMO` |
+| Tests running at the same time | 1 | `MAX_CONCURRENT_TESTS` |
+| Tests per visitor IP per hour | 6 | `RATE_LIMIT_PER_HOUR` |
+| Custom Newman `collectionPath` from the API | ignored | — |
+
+Notes: the free plan sleeps after ~15 min idle (the first visit then takes about a minute), has 512 MB of memory, and its disk is wiped on every restart or redeploy, so saved results don't persist. AI analysis uses the offline rules unless you add `AI_PROVIDER` and an API key in Render's environment settings.
+
 ## Running Tests
 
 ### Level 2A — API Tests (Newman)

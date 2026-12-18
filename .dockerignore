@@ -1,0 +1,15 @@
+# Keep the image small and free of local data/secrets
+**/node_modules
+**/.env
+**/.DS_Store
+.git
+.claude
+backend/results
+backend/logs
+frontend/build
+tests/playwright
+tests/cucumber
+tests/accessibility
+tests/fixtures
+*.log
+tests
