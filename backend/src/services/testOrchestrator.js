@@ -12,7 +12,7 @@
 
 const { v4: uuidv4 }           = require('uuid');
 const validateUrl               = require('../utils/validateUrl');
-const { saveResult }            = require('../utils/storage');
+const { saveResult }            = require('../store');
 const { crawlSite }             = require('./crawlerService');
 const { runUiTests }            = require('./uiTester');
 const { runAccessibilityTests } = require('./accessibilityTester');
@@ -26,10 +26,11 @@ const logger                    = require('../utils/logger');
 /** In-memory session store: sessionId → session object */
 const sessions = new Map();
 
-function createSession(url, options = {}) {
+function createSession(url, options = {}, userId) {
   const sessionId = uuidv4();
   const session = {
     sessionId,
+    userId,
     url,
     options,
     phase:     'queued',
@@ -176,6 +177,7 @@ async function runSession(sessionId) {
 
     const finalResult = {
       sessionId:  session.sessionId,
+      userId:     session.userId,
       url:        session.url,
       status:     'completed',
       createdAt:  session.createdAt,
@@ -190,8 +192,7 @@ async function runSession(sessionId) {
       aiAnalysis,
     };
 
-    saveResult(session.sessionId, finalResult);
-    session.result = finalResult;
+    await saveResult(finalResult);
     updateStage(session, 'report_generation', 'completed', 'Report saved');
 
     session.phase   = 'completed';
@@ -208,23 +209,28 @@ let activeCount = 0;
 /** Number of test sessions currently running (used to cap load on public hosts). */
 function activeTests() { return activeCount; }
 
-function startTest(url, options = {}) {
+function startTest(url, options = {}, user) {
+  if (!user?.id) throw new Error('startTest: a signed-in user is required');
   // A public instance must never let a visitor point Newman at a file on the server.
   if (process.env.PUBLIC_DEMO === 'true') {
     const { collectionPath, ...safe } = options; // eslint-disable-line no-unused-vars
     options = safe;
   }
-  const session = createSession(url, options);
+  const session = createSession(url, options, user.id);
   activeCount++;
   runSession(session.sessionId)
     .catch((e) => logger.error(`runSession uncaught: ${e.message}`))
-    .finally(() => { activeCount--; });
+    .finally(() => {
+      activeCount--;
+      // Keep the live status around for an hour after the run, then forget it
+      setTimeout(() => sessions.delete(session.sessionId), 60 * 60_000).unref();
+    });
   return { sessionId: session.sessionId };
 }
 
-function getStatus(sessionId) {
+function getStatus(sessionId, userId) {
   const s = sessions.get(sessionId);
-  if (!s) return null;
+  if (!s || s.userId !== userId) return null;
   return {
     sessionId: s.sessionId,
     phase:     s.phase,

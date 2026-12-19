@@ -4,7 +4,7 @@
  * Verifies the History table renders with correct columns,
  * filter buttons work, and rows link to results.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser } = require('./helpers');
 
 test.describe('History Page', () => {

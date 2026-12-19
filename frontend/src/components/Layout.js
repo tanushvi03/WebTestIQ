@@ -75,11 +75,11 @@ export default function Layout({ children }) {
           {sidebarOpen && (
             <div className="user-info">
               <span className="user-avatar" aria-hidden="true">
-                {user?.username?.[0]?.toUpperCase()}
+                {(user?.name || user?.email || '?')[0].toUpperCase()}
               </span>
               <span className="user-meta">
-                <span className="user-name">{user?.username}</span>
-                <span className="user-role">{user?.role || 'tester'}</span>
+                <span className="user-name" title={user?.name}>{user?.name}</span>
+                <span className="user-role" title={user?.email}>{user?.demo ? 'Shared demo account' : user?.email}</span>
               </span>
             </div>
           )}

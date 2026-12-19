@@ -6,6 +6,41 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+// ─── Auth token ──────────────────────────────────────────────────────────────
+export const TOKEN_KEY = 'wt_token';
+export const USER_KEY  = 'wt_user';
+export const getToken  = () => localStorage.getItem(TOKEN_KEY);
+
+api.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// An expired or invalid session anywhere sends the user back to sign in
+api.interceptors.response.use(
+  (r) => r,
+  (err) => {
+    const url = err.config?.url || '';
+    if (err.response?.status === 401 && !url.startsWith('/auth/')) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      if (!window.location.pathname.startsWith('/login')) window.location.assign('/login?expired=1');
+    }
+    return Promise.reject(err);
+  }
+);
+
+/** Pull the server's message out of an axios error */
+export const errorMessage = (err, fallback = 'Something went wrong.') =>
+  err?.response?.data?.error || (err?.request && !err?.response ? 'Cannot reach the server. Is it running?' : fallback);
+
+// ─── Accounts ────────────────────────────────────────────────────────────────
+export const signup   = (name, email, password) => api.post('/auth/signup', { name, email, password }).then((r) => r.data);
+export const login    = (email, password) => api.post('/auth/login', { email, password }).then((r) => r.data);
+export const demoLogin = () => api.post('/auth/demo').then((r) => r.data);
+export const getMe    = () => api.get('/auth/me').then((r) => r.data);
+
 // ─── Test Session ────────────────────────────────────────────────────────────
 
 /**
@@ -40,9 +75,21 @@ export const listReports = () =>
 export const getReport = (sessionId) =>
   api.get(`/reports/${sessionId}`).then((r) => r.data);
 
-/** Download URL for a standalone report: format = 'html' | 'pdf' */
-export const getExportUrl = (sessionId, format = 'html') =>
-  `/api/reports/${sessionId}/export?format=${format}`;
+/**
+ * Download a standalone report (format = 'html' | 'pdf'). Fetched with the
+ * sign-in token, then saved through a temporary object URL.
+ */
+export async function downloadReport(sessionId, format = 'html') {
+  const res = await api.get(`/reports/${sessionId}/export`, { params: { format }, responseType: 'blob', timeout: 120_000 });
+  const disposition = res.headers['content-disposition'] || '';
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] || `webtestiq-report.${format}`;
+  const url = URL.createObjectURL(res.data);
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
 // ─── History ─────────────────────────────────────────────────────────────────
 

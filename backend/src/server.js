@@ -10,6 +10,9 @@ const resultsRoutes  = require('./routes/resultsRoutes');
 const reportsRoutes  = require('./routes/reportsRoutes');
 const historyRoutes  = require('./routes/historyRoutes');
 const cucumberRoutes = require('./routes/cucumberRoutes');
+const authRoutes     = require('./routes/authRoutes');
+const { requireAuth } = require('./auth');
+const store          = require('./store');
 
 const app  = express();
 const PORT = process.env.PORT || 5001;
@@ -28,10 +31,12 @@ app.use((req, _res, next) => {
 });
 
 // ── API Routes ────────────────────────────────────────────────────────────────
-app.use('/api/test',     testRoutes);
-app.use('/api/results', resultsRoutes);
-app.use('/api/reports', reportsRoutes);
-app.use('/api/history', historyRoutes);
+app.use('/api/auth',     authRoutes);
+// Everything about test runs is per account
+app.use('/api/test',     requireAuth, testRoutes);
+app.use('/api/results',  requireAuth, resultsRoutes);
+app.use('/api/reports',  requireAuth, reportsRoutes);
+app.use('/api/history',  requireAuth, historyRoutes);
 app.use('/api/cucumber', cucumberRoutes);
 
 // ── Health check ──────────────────────────────────────────────────────────────
@@ -68,15 +73,19 @@ app.use((req, res, _next) => {
 // ── Error Handler ─────────────────────────────────────────────────────────────
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  logger.info(`WebTestIQ backend running on http://localhost:${PORT}`);
-  // Warm the report-summary cache so the first Reports/History load is fast
-  setImmediate(() => {
-    const t = Date.now();
-    const n = require('./utils/storage').listResults().length;
-    logger.info(`Indexed ${n} saved result(s) in ${Date.now() - t} ms`);
+// Connect storage first, so no request ever sees an uninitialised store
+store.init()
+  .then(() => {
+    app.listen(PORT, () => {
+      logger.info(`WebTestIQ backend running on http://localhost:${PORT}`);
+      logger.info(`AI provider: ${process.env.AI_PROVIDER || 'none'}`);
+      // Warm the demo account's summary list so the first History load is fast
+      setImmediate(() => store.listResults(store.getDemoUserId()).catch(() => {}));
+    });
+  })
+  .catch((err) => {
+    logger.error(`Could not start: storage failed to initialise: ${err.message}`);
+    process.exit(1);
   });
-  logger.info(`AI provider: ${process.env.AI_PROVIDER || 'none'}`);
-});
 
 module.exports = app;

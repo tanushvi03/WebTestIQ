@@ -4,7 +4,7 @@
  * Verifies the Reports listing page renders, shows stored reports,
  * and allows navigating to a full report.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser } = require('./helpers');
 
 test.describe('Reports Page', () => {

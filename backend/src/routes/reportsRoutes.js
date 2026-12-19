@@ -1,6 +1,6 @@
 const express = require('express');
 const router  = express.Router();
-const { listResults, loadResult } = require('../utils/storage');
+const { listResults, loadResult } = require('../store');
 const { buildHtml, buildPdf } = require('../services/reportExporter');
 
 const SESSION_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
@@ -9,19 +9,20 @@ const SESSION_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
  * GET /api/reports
  * Returns summary list of all saved reports.
  */
-router.get('/', (_req, res) => {
-  const reports = listResults();
-  return res.json(reports);
+router.get('/', async (req, res, next) => {
+  try { return res.json(await listResults(req.user.id)); } catch (e) { return next(e); }
 });
 
 /**
  * GET /api/reports/:sessionId
  * Returns full report for one session.
  */
-router.get('/:sessionId', (req, res) => {
-  const data = loadResult(req.params.sessionId);
-  if (!data) return res.status(404).json({ error: 'Report not found' });
-  return res.json(data);
+router.get('/:sessionId', async (req, res, next) => {
+  try {
+    const data = await loadResult(req.params.sessionId, req.user.id);
+    if (!data) return res.status(404).json({ error: 'Report not found' });
+    return res.json(data);
+  } catch (e) { return next(e); }
 });
 
 /**
@@ -31,7 +32,7 @@ router.get('/:sessionId', (req, res) => {
 router.get('/:sessionId/export', async (req, res, next) => {
   const { sessionId } = req.params;
   if (!SESSION_ID_RE.test(sessionId)) return res.status(400).json({ error: 'Invalid session id' });
-  const data = loadResult(sessionId);
+  const data = await loadResult(sessionId, req.user.id).catch(() => null);
   if (!data) return res.status(404).json({ error: 'Report not found' });
 
   const format = (req.query.format || 'html').toLowerCase();

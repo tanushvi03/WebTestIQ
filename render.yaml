@@ -18,3 +18,10 @@ services:
         value: "1"
       - key: AI_PROVIDER
         value: none
+      # Signs sign-in tokens. Render generates a random value once.
+      - key: JWT_SECRET
+        generateValue: true
+      # MongoDB Atlas connection string, so accounts and results survive restarts.
+      # Not stored in git: paste it in the Render dashboard (Environment tab).
+      - key: MONGODB_URI
+        sync: false

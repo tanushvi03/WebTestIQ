@@ -7,7 +7,7 @@
  * NOTE: This test requires the backend to be running on port 5001.
  * It can take up to 90 s while the actual Playwright + axe tests run.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser, waitForTestCompletion } = require('./helpers');
 
 test.describe('Testing Workflow', () => {

@@ -8,23 +8,26 @@ Feature: Login
 
   Scenario: Empty credentials show validation errors
     When I submit the login form without entering any credentials
-    Then I should see a validation error for the username field
+    Then I should see a validation error for the email field
     And I should see a validation error for the password field
 
   Scenario: Invalid credentials show an error message
-    When I enter username "wronguser" and password "wrongpass"
+    When I enter email "nobody@example.com" and password "wrongpass"
     And I submit the login form
     Then I should see an error message indicating invalid credentials
 
-  Scenario: Valid demo credentials log in successfully
-    When I enter username "admin" and password "admin123"
-    And I submit the login form
+  Scenario: A new visitor creates an account
+    When I create an account named "Cucumber User" with a new email and password "cucumber-pass-1"
+    Then I should be redirected to the dashboard
+    And I should see the dashboard heading "Dashboard"
+
+  Scenario: The demo button logs in without an account
+    When I click "Try the demo"
     Then I should be redirected to the dashboard
     And I should see the dashboard heading "Dashboard"
 
   Scenario: Login state persists across page reload
-    When I enter username "admin" and password "admin123"
-    And I submit the login form
+    When I click "Try the demo"
     Then I should be redirected to the dashboard
     When I reload the page
     Then I should still be on the dashboard

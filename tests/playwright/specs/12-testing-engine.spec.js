@@ -19,7 +19,7 @@
  *
  * Prerequisites: Backend on port 5001.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { startAndWaitForTest, waitForSessionComplete } = require('./helpers');
 
 const BASE = 'http://localhost:5001';

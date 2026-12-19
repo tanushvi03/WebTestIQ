@@ -123,11 +123,11 @@ async function runKeyboardTests(context, targetUrl) {
         if (out.missingIndicator.length === 0) {
           // Evidence: screenshot with the un-indicated element focused
           try {
-            const buf = await page.screenshot({ fullPage: false });
+            const buf = await page.screenshot({ fullPage: false, type: 'jpeg', quality: 70 });
             out.screenshot = {
               name: 'keyboard-focus-missing', label: `Keyboard — no focus indicator on ${info.selector}`,
               pageUrl: page.url(), status: 'accessibility', timestamp: new Date().toISOString(),
-              data: buf.toString('base64'), mime: 'image/png',
+              data: buf.toString('base64'), mime: 'image/jpeg',
             };
           } catch { /* ignore */ }
         }

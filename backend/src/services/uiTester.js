@@ -10,7 +10,7 @@
  *  6. "Final State"        — after all tests complete
  *
  * Each screenshot object has:
- *   { name, label, pageUrl, status, timestamp, data (base64 PNG), mime }
+ *   { name, label, pageUrl, status, timestamp, data (base64 JPEG), mime }
  */
 const { chromium } = require('playwright');
 const logger = require('../utils/logger');
@@ -25,7 +25,7 @@ async function capture(page, screenshots, name, label, status = 'info') {
   try {
     // Small wait so the page has settled visually before we shoot
     await page.waitForTimeout(300).catch(() => {});
-    const buf = await page.screenshot({ fullPage: false });
+    const buf = await page.screenshot({ fullPage: false, type: 'jpeg', quality: 70 });
     screenshots.push({
       name,
       label,
@@ -33,7 +33,7 @@ async function capture(page, screenshots, name, label, status = 'info') {
       status,
       timestamp: new Date().toISOString(),
       data:      buf.toString('base64'),
-      mime:      'image/png',
+      mime:      'image/jpeg',
     });
     logger.info(`  📷 Captured: "${label}"`);
   } catch (e) {

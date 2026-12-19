@@ -160,7 +160,7 @@
 }
 .user-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .user-name { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-role { font-size: 0.7rem; color: var(--text-muted); text-transform: capitalize; }
+.user-role { display: block; font-size: 0.7rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
 
 .logout-btn {
   background: transparent;

@@ -7,7 +7,7 @@
  * NOTE: With AI_PROVIDER=none the offline analyser always runs,
  * so these tests do not require any API key.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser } = require('./helpers');
 
 let sessionId;

@@ -133,7 +133,7 @@ async function detectAuthBarrier({ page, httpStatus, originalUrl }) {
 async function captureScreenshot(page, name, label, status) {
   try {
     await page.waitForTimeout(250).catch(() => {});
-    const buf = await page.screenshot({ fullPage: false });
+    const buf = await page.screenshot({ fullPage: false, type: 'jpeg', quality: 70 });
     return {
       name,
       label,
@@ -141,7 +141,7 @@ async function captureScreenshot(page, name, label, status) {
       status,
       timestamp: new Date().toISOString(),
       data:      buf.toString('base64'),
-      mime:      'image/png',
+      mime:      'image/jpeg',
     };
   } catch (e) {
     logger.warn(`  Crawl screenshot failed (${label}): ${e.message}`);

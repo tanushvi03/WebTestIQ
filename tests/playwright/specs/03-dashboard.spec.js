@@ -9,7 +9,7 @@
  *  - "View all" history link
  *  - Tip cards visible
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser } = require('./helpers');
 
 test.describe('Dashboard Page', () => {

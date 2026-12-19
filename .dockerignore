@@ -5,6 +5,7 @@
 .git
 .claude
 backend/results
+backend/data
 backend/logs
 frontend/build
 tests/playwright

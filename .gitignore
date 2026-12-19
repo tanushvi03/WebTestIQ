@@ -34,3 +34,6 @@ npm-debug.log*
 
 # ── VS Code ──────────────────────────────────────────────
 .vscode/
+
+# ── Local user accounts (file store) ──
+backend/data/

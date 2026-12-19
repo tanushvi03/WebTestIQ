@@ -4,7 +4,7 @@
  * Verifies the public landing page renders correctly and the
  * "Get Started" CTA navigates to the login page.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 test.describe('Landing Page', () => {
 

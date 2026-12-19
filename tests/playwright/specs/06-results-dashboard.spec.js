@@ -6,7 +6,7 @@
  *
  * NOTE: Requires backend on port 5001.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser } = require('./helpers');
 
 // ── Seed a known result before the test suite ─────────────────────────────────

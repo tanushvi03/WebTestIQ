@@ -11,7 +11,7 @@
  *
  * Prerequisites: Backend on port 5001, Frontend on port 3000.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser, startAndWaitForTest } = require('./helpers');
 
 let sessionId;

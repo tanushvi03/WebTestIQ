@@ -3,14 +3,13 @@
  */
 
 /**
- * Log in with demo credentials and wait for the dashboard.
+ * Sign in to the shared demo account ("Try the demo") and wait for the dashboard.
+ * API tests use the same account (see fixtures.js), so both see one history.
  * @param {import('@playwright/test').Page} page
  */
 async function loginAsDemoUser(page) {
   await page.goto('/login');
-  await page.locator('#username').fill('admin');
-  await page.locator('#password').fill('admin123');
-  await page.locator('button[type="submit"]').click();
+  await page.locator('#demo-login-btn').click();
   await page.waitForURL('**/dashboard', { timeout: 10_000 });
 }
 

@@ -25,7 +25,7 @@ router.post('/start', async (req, res) => {
   const limit = rateLimit(req.ip);
   if (!limit.ok) return res.status(429).json({ error: limit.message });
 
-  const result = startTest(check.url, options);
+  const result = startTest(check.url, options, req.user);
   return res.status(202).json(result);
 });
 
@@ -33,7 +33,7 @@ router.post('/start', async (req, res) => {
  * GET /api/test/status/:sessionId
  */
 router.get('/status/:sessionId', (req, res) => {
-  const status = getStatus(req.params.sessionId);
+  const status = getStatus(req.params.sessionId, req.user.id);
   if (!status) return res.status(404).json({ error: 'Session not found' });
   return res.json(status);
 });

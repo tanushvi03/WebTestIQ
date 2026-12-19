@@ -39,7 +39,7 @@ Then('I should see a chart card with the heading {string}', async function (head
 
 Then('I may see the empty state with text {string} if no tests have been run', async function (text) {
   // This step is a conditional fallback — the chart OR the empty state should be visible
-  const chartVisible = await this.page.locator('.chart-card').isVisible().catch(() => false);
+  const chartVisible = await this.page.locator('.chart-card').first().isVisible().catch(() => false);
   if (!chartVisible) {
     await expect(this.page.locator('.empty-state', { hasText: text })).toBeVisible({ timeout: 5_000 });
   }

@@ -61,7 +61,7 @@
   .login-brand-mobile { display: flex; }
 }
 
-.login-sub { font-size: 0.8rem; margin-bottom: 1.5rem; padding: 0.6rem 0.75rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--text-secondary); }
+.login-sub { font-size: 0.78rem; margin-top: 0.75rem; line-height: 1.55; color: var(--text-muted); text-align: center; }
 
 .login-sub code {
   background: rgba(255,255,255,0.06);
@@ -133,3 +133,31 @@
 }
 .btn-submit:active:not(:disabled) { transform: translateY(0); }
 .btn-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ── Sign in / Create account switch ── */
+.auth-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem;
+  padding: 0.25rem; margin-bottom: 1.5rem;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: calc(var(--radius) + 0.25rem);
+}
+.auth-switch button {
+  font: inherit; font-size: 0.84rem; font-weight: 600; padding: 0.5rem;
+  border: 1px solid transparent; border-radius: var(--radius);
+  background: transparent; color: var(--text-secondary); transition: all 0.15s;
+}
+.auth-switch button:hover { color: var(--text-primary); }
+.auth-switch button.active { background: var(--bg-panel); border-color: var(--border-strong); color: var(--text-primary); }
+
+/* ── "or" divider and demo button ── */
+.auth-divider { display: flex; align-items: center; gap: 0.75rem; margin: 1.25rem 0 1rem; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.btn-demo {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  font: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.7rem;
+  border-radius: var(--radius); border: 1px solid var(--brand-line);
+  background: var(--brand-soft); color: var(--text-primary);
+  transition: background 0.15s, border-color 0.15s;
+}
+.btn-demo:hover:not(:disabled) { background: rgba(139,124,246,0.2); border-color: var(--brand); }
+.btn-demo:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-demo svg { color: var(--brand-strong); }

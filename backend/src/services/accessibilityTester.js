@@ -88,7 +88,7 @@ async function runAccessibilityTests(targetUrl) {
 
         // Capture a screenshot of each page before running axe
         try {
-          const buf = await scanPage.screenshot({ fullPage: false });
+          const buf = await scanPage.screenshot({ fullPage: false, type: 'jpeg', quality: 70 });
           aggregated.screenshots.push({
             name:      `accessibility-page-${aggregated.pagesScanned + 1}`,
             label:     `Accessibility — Page ${aggregated.pagesScanned + 1}`,
@@ -96,7 +96,7 @@ async function runAccessibilityTests(targetUrl) {
             status:    'accessibility',
             timestamp: new Date().toISOString(),
             data:      buf.toString('base64'),
-            mime:      'image/png',
+            mime:      'image/jpeg',
           });
         } catch (se) {
           logger.warn(`  A11y screenshot failed for ${url}: ${se.message}`);
@@ -134,7 +134,7 @@ async function runAccessibilityTests(targetUrl) {
               if (count > 0) {
                 await el.scrollIntoViewIfNeeded({ timeout: 3000 });
                 await scanPage.waitForTimeout(200);
-                const buf = await scanPage.screenshot({ fullPage: false });
+                const buf = await scanPage.screenshot({ fullPage: false, type: 'jpeg', quality: 70 });
                 v.screenshot = {
                   name:      ssName,
                   label:     `${getViolationLabel(v.id)} — ${v.id}`,
@@ -142,7 +142,7 @@ async function runAccessibilityTests(targetUrl) {
                   status:    'accessibility',
                   timestamp: new Date().toISOString(),
                   data:      buf.toString('base64'),
-                  mime:      'image/png',
+                  mime:      'image/jpeg',
                 };
                 captured = true;
                 logger.info(`  📷 A11y screenshot (element): ${v.id}`);
@@ -157,7 +157,7 @@ async function runAccessibilityTests(targetUrl) {
             try {
               await scanPage.evaluate(() => window.scrollTo(0, 0));
               await scanPage.waitForTimeout(150);
-              const buf = await scanPage.screenshot({ fullPage: false });
+              const buf = await scanPage.screenshot({ fullPage: false, type: 'jpeg', quality: 70 });
               v.screenshot = {
                 name:      ssName,
                 label:     `${getViolationLabel(v.id)} — ${v.id}`,
@@ -165,7 +165,7 @@ async function runAccessibilityTests(targetUrl) {
                 status:    'accessibility',
                 timestamp: new Date().toISOString(),
                 data:      buf.toString('base64'),
-                mime:      'image/png',
+                mime:      'image/jpeg',
               };
               logger.info(`  📷 A11y screenshot (viewport fallback): ${v.id}`);
             } catch (se) {

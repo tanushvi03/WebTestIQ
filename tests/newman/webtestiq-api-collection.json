@@ -16,10 +16,265 @@
       "value": "",
       "type": "string",
       "description": "Populated automatically by the Start Test request"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string",
+      "description": "Set by \"POST /api/auth/demo\" in 00 — Accounts"
     }
   ],
   "item": [
-
+    {
+      "name": "00 — Accounts",
+      "item": [
+        {
+          "name": "POST /api/auth/demo → 200 token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns a JWT', () => pm.expect(body.token.split('.')).to.have.lengthOf(3));",
+                  "pm.test('user is the demo account', () => pm.expect(body.user.demo).to.equal(true));",
+                  "pm.test('no password hash leaked', () => pm.expect(body.user).to.not.have.property('passwordHash'));",
+                  "pm.collectionVariables.set('token', body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/demo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "demo"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/auth/me → current user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('email is demo account', () => pm.expect(pm.response.json().user.email).to.equal('demo@webtestiq.app'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/history without token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('has error message', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "history"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/signup — invalid email → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('flags the email field', () => pm.expect(pm.response.json().fields).to.have.property('email'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Newman\",\"email\":\"not-an-email\",\"password\":\"long-enough-1\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "signup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/signup — short password → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('flags the password field', () => pm.expect(pm.response.json().fields).to.have.property('password'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Newman\",\"email\":\"newman-short@example.com\",\"password\":\"short\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "signup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/login — wrong password → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('generic message', () => pm.expect(pm.response.json().error).to.equal('Incorrect email or password.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"demo@webtestiq.app\",\"password\":\"definitely-wrong\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        }
+      ]
+    },
     {
       "name": "01 — Health Check",
       "item": [
@@ -53,7 +308,6 @@
         }
       ]
     },
-
     {
       "name": "02 — Start Test",
       "item": [
@@ -79,7 +333,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/test/start",
             "body": {
               "mode": "raw",
@@ -87,7 +346,6 @@
             }
           }
         },
-
         {
           "name": "POST /api/test/start — missing URL → 400",
           "event": [
@@ -106,7 +364,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/test/start",
             "body": {
               "mode": "raw",
@@ -114,7 +377,6 @@
             }
           }
         },
-
         {
           "name": "POST /api/test/start — invalid URL → 400",
           "event": [
@@ -133,7 +395,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/test/start",
             "body": {
               "mode": "raw",
@@ -141,7 +408,6 @@
             }
           }
         },
-
         {
           "name": "POST /api/test/start — non-http scheme → 400",
           "event": [
@@ -160,7 +426,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/test/start",
             "body": {
               "mode": "raw",
@@ -170,7 +441,6 @@
         }
       ]
     },
-
     {
       "name": "03 — Test Status",
       "item": [
@@ -203,7 +473,6 @@
             "url": "{{baseUrl}}/api/test/status/{{sessionId}}"
           }
         },
-
         {
           "name": "GET /api/test/status — unknown sessionId → 404",
           "event": [
@@ -227,7 +496,6 @@
         }
       ]
     },
-
     {
       "name": "04 — Results",
       "item": [
@@ -253,7 +521,6 @@
         }
       ]
     },
-
     {
       "name": "05 — Reports",
       "item": [
@@ -280,7 +547,6 @@
             "url": "{{baseUrl}}/api/reports"
           }
         },
-
         {
           "name": "GET /api/reports — unknown id → 404",
           "event": [
@@ -300,7 +566,6 @@
         }
       ]
     },
-
     {
       "name": "06 — History",
       "item": [
@@ -334,7 +599,6 @@
         }
       ]
     },
-
     {
       "name": "07 — Edge Cases",
       "item": [
@@ -352,7 +616,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/test/start",
             "body": {
               "mode": "raw",
@@ -360,7 +629,6 @@
             }
           }
         },
-
         {
           "name": "POST /api/test/start — whitespace URL → 400",
           "event": [
@@ -375,7 +643,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/test/start",
             "body": {
               "mode": "raw",
@@ -383,7 +656,6 @@
             }
           }
         },
-
         {
           "name": "GET unknown endpoint → 404 or handled",
           "event": [
@@ -405,7 +677,6 @@
         }
       ]
     },
-
     {
       "name": "08 — Crawl Field Assertions",
       "item": [
@@ -441,7 +712,6 @@
             "url": "{{baseUrl}}/api/results/{{sessionId}}"
           }
         },
-
         {
           "name": "Status stages include crawling field",
           "event": [
@@ -468,6 +738,15 @@
         }
       ]
     }
-
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }

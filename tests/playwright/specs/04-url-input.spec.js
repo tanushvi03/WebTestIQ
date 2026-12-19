@@ -9,7 +9,7 @@
  *  - Test module checkboxes toggle correctly
  *  - Disclaimer text visible
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { loginAsDemoUser } = require('./helpers');
 
 test.describe('URL Input Validation', () => {

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getResults, getExportUrl } from '../services/api';
+import { getResults } from '../services/api';
+import ExportButton from '../components/ExportButton';
 import {
   Search, MousePointerClick, Accessibility as AccessibilityIcon, Plug, Lock, PartyPopper, Camera, Globe,
-  ExternalLink, Sparkles, Lightbulb, ZoomIn, Keyboard, LayoutGrid, Link2, Gauge, Download,
+  ExternalLink, Sparkles, Lightbulb, ZoomIn, Keyboard, LayoutGrid, Link2, Gauge,
 } from 'lucide-react';
 import { gradeFor } from '../utils/format';
 import './ResultsPage.css';
@@ -493,6 +494,19 @@ function A11yTab({ accessibility, extraIssues = [], onViewScreenshot }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
+// ─── Screenshots dropped by the server's size budget have data:null ─────────
+// Remove them up front so every screenshot slot simply sees "no screenshot".
+function dropOmittedScreenshots(node) {
+  const isOmitted = (v) => v && typeof v === 'object' && v.omitted === true && !v.data;
+  if (Array.isArray(node)) return node.filter((v) => !isOmitted(v)).map(dropOmittedScreenshots);
+  if (node && typeof node === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(node)) out[k] = isOmitted(v) ? null : dropOmittedScreenshots(v);
+    return out;
+  }
+  return node;
+}
+
 // ─── Circular score gauge ───────────────────────────────────────────────────
 function ScoreRing({ score, tone }) {
   const r = 34;
@@ -722,7 +736,7 @@ export default function ResultsPage() {
 
   useEffect(() => {
     getResults(sessionId)
-      .then(setData)
+      .then((d) => setData(dropOmittedScreenshots(d)))
       .catch(() => setData(null))
       .finally(() => setLoading(false));
   }, [sessionId]);
@@ -871,8 +885,8 @@ export default function ResultsPage() {
           </div>
         </div>
         <div className="header-actions">
-          <a className="btn-ghost-sm" href={getExportUrl(sessionId, 'html')} download id="export-html-btn"><Download size={14} aria-hidden="true" /> HTML report</a>
-          <a className="btn-ghost-sm" href={getExportUrl(sessionId, 'pdf')} download id="export-pdf-btn"><Download size={14} aria-hidden="true" /> PDF report</a>
+          <ExportButton sessionId={sessionId} format="html" label="HTML report" id="export-html-btn" />
+          <ExportButton sessionId={sessionId} format="pdf" label="PDF report" id="export-pdf-btn" />
           <button className="btn-ghost-sm" onClick={() => navigate('/test')}>+ New Test</button>
           <button className="btn-ghost-sm" onClick={() => navigate('/reports')}>Reports →</button>
         </div>
@@ -1433,7 +1447,7 @@ export default function ResultsPage() {
               <div className="lb-actions">
                 <a
                   href={`data:${lightbox.mime || 'image/png'};base64,${lightbox.data}`}
-                  download={`${lightbox.name || 'screenshot'}.png`}
+                  download={`${lightbox.name || 'screenshot'}.${(lightbox.mime || 'image/png').split('/')[1].replace('jpeg', 'jpg')}`}
                   className="btn-ghost-sm"
                 >
                   ↓ Download

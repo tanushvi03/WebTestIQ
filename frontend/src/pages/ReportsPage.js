@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Search, FileText, Download, ArrowRight, Eye, EyeOff, X, Sparkles } from 'lucide-react';
+import { Search, FileText, ArrowRight, Eye, EyeOff, X, Sparkles } from 'lucide-react';
 import { gradeFor, hostOf, pathOf, formatDateTime } from '../utils/format';
 import { useNavigate } from 'react-router-dom';
-import { listReports, getReport, getExportUrl } from '../services/api';
+import { listReports, getReport } from '../services/api';
+import ExportButton from '../components/ExportButton';
 import './ReportsPage.css';
 
 export default function ReportsPage() {
@@ -165,8 +166,8 @@ export default function ReportsPage() {
 
                 {/* Export */}
                 <div className="preview-export">
-                  <a className="btn-ghost-sm" href={getExportUrl(preview.sessionId, 'html')} download><Download size={14} aria-hidden="true" /> HTML</a>
-                  <a className="btn-ghost-sm" href={getExportUrl(preview.sessionId, 'pdf')} download><Download size={14} aria-hidden="true" /> PDF</a>
+                  <ExportButton sessionId={preview.sessionId} format="html" label="HTML" />
+                  <ExportButton sessionId={preview.sessionId} format="pdf" label="PDF" />
                 </div>
 
                 {/* Stats row */}
